@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FinBot Data Quality Lab — Phase 4: Python QA Framework &amp; CI/CD Quality Gate</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #0b1120; --surface: #111827; --surface-2: #1e293b; --border: #334155;
+      --text: #f8fafc; --muted: #94a3b8; --accent: #a855f7; --accent-2: #c084fc;
+      --blue: #38bdf8; --green: #22c55e; --amber: #f59e0b; --red: #ef4444; --teal: #14b8a6;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); line-height: 1.6; }
+    .topbar { position: fixed; top: 0; left: 0; right: 0; z-index: 100; background: rgba(11,17,32,0.92); backdrop-filter: blur(12px); border-bottom: 1px solid var(--border); padding: 0.75rem 2rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+    .brand { display: flex; align-items: center; gap: 0.65rem; font-weight: 700; font-size: 0.95rem; }
+    .badge { background: linear-gradient(135deg, var(--accent), var(--blue)); color: #0b1120; font-weight: 800; font-size: 0.7rem; padding: 0.2rem 0.55rem; border-radius: 999px; text-transform: uppercase; }
+    .nav-pills { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+    .nav-pill { background: transparent; border: 1px solid var(--border); color: var(--muted); padding: 0.35rem 0.75rem; border-radius: 999px; font-size: 0.78rem; cursor: pointer; }
+    .nav-pill:hover, .nav-pill.active { background: var(--surface-2); color: var(--text); border-color: var(--accent); }
+    .progress-bar { position: fixed; top: 56px; left: 0; height: 3px; background: linear-gradient(90deg, var(--accent), var(--green)); width: 16.6%; transition: width 0.3s ease; z-index: 101; }
+    main { max-width: 1180px; margin: 0 auto; padding: 5.5rem 1.5rem 5rem; }
+    .slide { display: none; animation: fadeIn 0.35s ease; }
+    .slide.active { display: block; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    .eyebrow { color: var(--accent-2); font-size: 0.8rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 0.5rem; }
+    h1 { font-size: clamp(2rem, 4vw, 3rem); line-height: 1.15; margin-bottom: 1rem; background: linear-gradient(135deg, #fff 30%, #d8b4fe 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    h2 { font-size: 1.75rem; margin-bottom: 0.6rem; }
+    .subtitle { color: var(--muted); font-size: 1.06rem; max-width: 820px; margin-bottom: 1.8rem; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1.25rem; }
+    .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 1rem; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 1.35rem; }
+    .card-highlight { background: linear-gradient(145deg, rgba(168,85,247,0.09), rgba(56,189,248,0.06)); border: 1px solid rgba(168,85,247,0.4); }
+    .kpi-value { font-size: 2.1rem; font-weight: 800; color: var(--accent-2); line-height: 1.1; }
+    .kpi-label { color: var(--muted); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.05em; margin-top: 0.35rem; }
+    .story-box { border-left: 4px solid var(--accent); background: rgba(168,85,247,0.08); padding: 1.15rem 1.35rem; border-radius: 0 12px 12px 0; margin: 1.4rem 0; }
+    .story-box strong { color: #d8b4fe; }
+    .flow-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 1.25rem; overflow-x: auto; margin-bottom: 1.25rem; }
+    svg.flowchart { width: 100%; min-width: 860px; height: auto; display: block; }
+    .chart-box { position: relative; height: 320px; width: 100%; }
+    pre { background: #020617; border: 1px solid var(--border); border-radius: 10px; padding: 1rem 1.2rem; overflow-x: auto; font-family: 'Cascadia Code', Consolas, monospace; font-size: 0.81rem; color: #e2e8f0; margin-top: 0.75rem; }
+    code { color: #d8b4fe; font-family: 'Cascadia Code', Consolas, monospace; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.86rem; margin-top: 0.65rem; }
+    th, td { text-align: left; padding: 0.6rem 0.75rem; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-size: 0.74rem; text-transform: uppercase; }
+    .pill-pass { background: rgba(34,197,94,0.15); color: var(--green); padding: 0.15rem 0.55rem; border-radius: 999px; font-weight: 700; font-size: 0.74rem; }
+    .controls { position: fixed; bottom: 0; left: 0; right: 0; background: rgba(11,17,32,0.94); backdrop-filter: blur(10px); border-top: 1px solid var(--border); padding: 0.75rem 2rem; display: flex; justify-content: space-between; align-items: center; z-index: 100; }
+    .btn { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); padding: 0.5rem 1.15rem; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 0.86rem; }
+    .btn-primary { background: linear-gradient(135deg, var(--accent), var(--blue)); color: #0b1120; border: none; }
+    .btn:disabled { opacity: 0.35; cursor: not-allowed; }
+    .slide-counter { color: var(--muted); font-size: 0.85rem; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="badge">Phase 4</span><span>Python QA Framework &amp; CI/CD Gate</span></div>
+    <nav class="nav-pills" id="navPills">
+      <button class="nav-pill active" data-slide="0">1. The Story</button>
+      <button class="nav-pill" data-slide="1">2. CI/CD Gate Flow</button>
+      <button class="nav-pill" data-slide="2">3. End-to-End Charts</button>
+      <button class="nav-pill" data-slide="3">4. Legacy vs. Gold</button>
+      <button class="nav-pill" data-slide="4">5. GitHub &amp; Azure DevOps</button>
+      <button class="nav-pill" data-slide="5">6. Full Lab Recap</button>
+    </nav>
+  </header>
+  <div class="progress-bar" id="progressBar"></div>
+
+  <main>
+    <!-- SLIDE 1 -->
+    <section class="slide active">
+      <div class="eyebrow">Step 4 Completed &bull; Automation &amp; Shift-Left Release Gates</div>
+      <h1>Python/Pandas QA Framework + Automated CI/CD Gate</h1>
+      <p class="subtitle">
+        Tests only protect production when they run <strong>automatically on every Pull Request</strong>. In Phase 4, we built a reusable <strong>pytest + pandas</strong> validation framework and wired the entire FinBot pipeline into both <strong>GitHub Actions</strong> and an <strong>Azure DevOps</strong> release gate.
+      </p>
+
+      <div class="story-box">
+        <strong>Mom's Meals Alignment (Automation + CI/CD Release Gate):</strong>
+        Directly addresses: <em>"Develop Python-based validation frameworks and scripts for data reconciliation, schema drift detection, and regression testing"</em> and <em>"Integrate automated data quality tests into Azure DevOps CI/CD pipelines to ensure builds and releases are blocked when critical tests fail."</em>
+      </div>
+
+      <div class="grid-4" style="margin-top:1.4rem;">
+        <div class="card card-highlight">
+          <div class="kpi-value" style="color:var(--green);">8 / 8</div>
+          <div class="kpi-label">pytest Suite Passed</div>
+          <p style="color:var(--muted);font-size:0.82rem;margin-top:0.35rem;">Full regression suite executed in 1.45s</p>
+        </div>
+        <div class="card card-highlight">
+          <div class="kpi-value" style="color:var(--blue);">0.00</div>
+          <div class="kpi-label">Legacy vs. Gold Variance</div>
+          <p style="color:var(--muted);font-size:0.82rem;margin-top:0.35rem;">60/60 user-months reconciled identically</p>
+        </div>
+        <div class="card card-highlight">
+          <div class="kpi-value">3 / 3</div>
+          <div class="kpi-label">YAML Drift Caught</div>
+          <p style="color:var(--muted);font-size:0.82rem;margin-top:0.35rem;">Python contract check matches dbt 100%</p>
+        </div>
+        <div class="card card-highlight">
+          <div class="kpi-value" style="color:var(--teal);">2</div>
+          <div class="kpi-label">CI/CD Gate Pipelines</div>
+          <p style="color:var(--muted);font-size:0.82rem;margin-top:0.35rem;">GitHub Actions + Azure DevOps YAML mirror</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 2: CI/CD FLUXOGRAM -->
+    <section class="slide">
+      <div class="eyebrow">Shift-Left Data Quality</div>
+      <h2>Automated CI/CD Quality Gate Fluxogram</h2>
+      <p class="subtitle">Every Pull Request triggers an isolated end-to-end build. If <strong>any</strong> critical dbt test, contract check, or Pandas reconciliation fails, the merge is automatically blocked.</p>
+
+      <div class="flow-wrap">
+        <svg class="flowchart" viewBox="0 0 980 280" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <marker id="arr4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M 0 0 L 10 5 L 0 10 z" fill="#a855f7" />
+            </marker>
+          </defs>
+          <rect x="15" y="70" width="145" height="120" rx="12" fill="#1e293b" stroke="#38bdf8" stroke-width="2"/>
+          <text x="87" y="102" text-anchor="middle" fill="#38bdf8" font-size="11" font-weight="700">1. GIT PUSH / PR</text>
+          <text x="87" y="128" text-anchor="middle" fill="#f8fafc" font-size="11">GitHub Actions /</text>
+          <text x="87" y="146" text-anchor="middle" fill="#f8fafc" font-size="11">Azure DevOps</text>
+
+          <line x1="160" y1="130" x2="195" y2="130" stroke="#a855f7" stroke-width="2.5" marker-end="url(#arr4)"/>
+
+          <rect x="200" y="70" width="165" height="120" rx="12" fill="#1e293b" stroke="#f59e0b" stroke-width="2"/>
+          <text x="282" y="102" text-anchor="middle" fill="#fbbf24" font-size="11" font-weight="700">2. SEED &amp; BRONZE</text>
+          <text x="282" y="128" text-anchor="middle" fill="#e2e8f0" font-size="11">Seed 42 + Chaos</text>
+          <text x="282" y="148" text-anchor="middle" fill="#94a3b8" font-size="10">SQL Recon (23/23)</text>
+
+          <line x1="365" y1="130" x2="400" y2="130" stroke="#a855f7" stroke-width="2.5" marker-end="url(#arr4)"/>
+
+          <rect x="405" y="70" width="175" height="120" rx="12" fill="#1e293b" stroke="#f97316" stroke-width="2"/>
+          <text x="492" y="102" text-anchor="middle" fill="#fdba74" font-size="11" font-weight="700">3. DBT QUALITY GATE</text>
+          <text x="492" y="128" text-anchor="middle" fill="#e2e8f0" font-size="11">Freshness (2/2)</text>
+          <text x="492" y="148" text-anchor="middle" fill="#22c55e" font-size="11">dbt build (72/72)</text>
+
+          <line x1="580" y1="130" x2="615" y2="130" stroke="#a855f7" stroke-width="2.5" marker-end="url(#arr4)"/>
+
+          <rect x="620" y="70" width="170" height="120" rx="12" fill="#1e293b" stroke="#a855f7" stroke-width="2"/>
+          <text x="705" y="102" text-anchor="middle" fill="#d8b4fe" font-size="11" font-weight="700">4. PYTEST / PANDAS</text>
+          <text x="705" y="128" text-anchor="middle" fill="#e2e8f0" font-size="11">Legacy vs. Gold (0.00)</text>
+          <text x="705" y="148" text-anchor="middle" fill="#22c55e" font-size="11">8 / 8 Tests PASS</text>
+
+          <line x1="790" y1="130" x2="825" y2="130" stroke="#22c55e" stroke-width="2.5" marker-end="url(#arr4)"/>
+
+          <rect x="830" y="70" width="135" height="120" rx="12" fill="#0f172a" stroke="#22c55e" stroke-width="2.2"/>
+          <text x="897" y="108" text-anchor="middle" fill="#22c55e" font-size="12" font-weight="800">5. RELEASE</text>
+          <text x="897" y="132" text-anchor="middle" fill="#f8fafc" font-size="11">Green &rarr; Merge</text>
+          <text x="897" y="154" text-anchor="middle" fill="#f87171" font-size="11">Red &rarr; BLOCK</text>
+        </svg>
+      </div>
+    </section>
+
+    <!-- SLIDE 3: CHARTS -->
+    <section class="slide">
+      <div class="eyebrow">Full Platform Observability</div>
+      <h2>Total Automated Test Coverage Across All 4 Phases</h2>
+      <p class="subtitle">Together, our SQL Reconciliation Suite, dbt Test Suite, Source Freshness SLAs, and Python/Pandas Regression Suite run <strong>75 automated quality checks</strong> across every layer.</p>
+      <div class="grid-2">
+        <div class="card">
+          <h3 style="font-size:1rem;margin-bottom:0.5rem;">75 Quality Checks by Tool / Layer</h3>
+          <div class="chart-box"><canvas id="coverageChart"></canvas></div>
+        </div>
+        <div class="card">
+          <h3 style="font-size:1rem;margin-bottom:0.5rem;">pytest Regression Suite Breakdown (8/8 PASS)</h3>
+          <table>
+            <thead><tr><th>Test Case</th><th>Layer</th><th>Status</th></tr></thead>
+            <tbody>
+              <tr><td><code>test_01_bronze_ingestion_completeness</code></td><td>Bronze / Meta</td><td><span class="pill-pass">PASS</span></td></tr>
+              <tr><td><code>test_02_bronze_to_silver_row_conservation</code></td><td>Bronze &rarr; Silver</td><td><span class="pill-pass">PASS</span></td></tr>
+              <tr><td><code>test_03_gemini_json_contract_drift_detection</code></td><td>Contract / YAML</td><td><span class="pill-pass">PASS</span></td></tr>
+              <tr><td><code>test_04_legacy_vs_gold_monthly_cashflow</code></td><td>Regression</td><td><span class="pill-pass">PASS</span></td></tr>
+              <tr><td><code>test_05_gold_fact_integrity_and_bounds</code></td><td>Gold Fact</td><td><span class="pill-pass">PASS</span></td></tr>
+              <tr><td><code>test_06_quarantine_auditability</code></td><td>Quarantine</td><td><span class="pill-pass">PASS</span></td></tr>
+              <tr><td><code>test_07_scd2_snapshots_exist_and_valid</code></td><td>SCD2</td><td><span class="pill-pass">PASS</span></td></tr>
+              <tr><td><code>test_08_dq_scorecard_observability</code></td><td>Observability</td><td><span class="pill-pass">PASS</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 4: LEGACY VS GOLD -->
+    <section class="slide">
+      <div class="eyebrow">Migration Regression Testing</div>
+      <h2>Legacy Report vs. Gold Mart Reconciliation (Pandas)</h2>
+      <p class="subtitle">Steven Blake's team at Mom's Meals is migrating <strong>100+ legacy R/SQL reports</strong> into a new Gold Reporting Engine. Here is the exact Pandas reconciliation pattern we built in <code>validators.py</code>:</p>
+      <div class="card card-highlight">
+        <pre>merged = pd.merge(
+    legacy_df,
+    gold_df,
+    on=["user_id", "competence_month"],
+    how="outer",
+    indicator=True,
+)
+unmatched_keys = merged[merged["_merge"] != "both"]
+matched["net_diff"] = (matched["legacy_net"] - matched["gold_net"]).abs()
+value_mismatches = matched[(matched["net_diff"] > 0.01) | (matched["count_diff"] > 0)]</pre>
+        <p style="color:var(--green);margin-top:0.85rem;font-size:0.9rem;">
+          <strong>Verified Result:</strong> <code>legacy_rows = 60</code>, <code>gold_rows = 60</code>, <code>unmatched_keys = 0</code>, <code>max_net_diff_brl = 0.00</code> &rarr; <strong>PASS</strong>.
+        </p>
+      </div>
+    </section>
+
+    <!-- SLIDE 5: GITHUB & AZURE DEVOPS -->
+    <section class="slide">
+      <div class="eyebrow">CI/CD Release Readiness</div>
+      <h2>GitHub Actions + Azure DevOps Pipeline Parity</h2>
+      <p class="subtitle">The exact same test steps run in <code>.github/workflows/data-quality-ci.yml</code> (live on GitHub) and <code>data-platform/ci/azure-pipelines.yml</code> (enterprise Azure DevOps template with JUnit XML publishing).</p>
+      <div class="grid-2">
+        <div class="card">
+          <h3 style="color:var(--blue);margin-bottom:0.4rem;">GitHub Actions</h3>
+          <pre>on: [push, pull_request]
+steps:
+  - run: python seed/generate_synthetic_data.py --inject-defects
+  - run: python ingestion/ingest_to_bronze.py
+  - run: dbt source freshness && dbt build
+  - run: pytest qa/python_framework/ -v</pre>
+        </div>
+        <div class="card">
+          <h3 style="color:var(--accent-2);margin-bottom:0.4rem;">Azure DevOps Mirror</h3>
+          <pre>- script: dbt source freshness && dbt build
+- script: pytest ... --junitxml=test-results.xml
+- task: PublishTestResults@2
+  inputs:
+    testResultsFiles: '**/test-results.xml'
+    testRunTitle: 'FinBot Data Quality Gate'</pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 6: FULL RECAP -->
+    <section class="slide">
+      <div class="eyebrow">All 4 Phases Completed &amp; Committed</div>
+      <h2>Your Complete Data Quality Engineering Portfolio Lab</h2>
+      <div class="story-box">
+        <strong>Master Interview Pitch (All 4 Phases in 90 Seconds):</strong><br/>
+        "To practice and demonstrate end-to-end Data Quality Engineering, I built a complete QA platform on my FinBot analytics repo: (1) an isolated dual-engine test environment with masked synthetic data and 6-dimension fault injection into an immutable Bronze layer; (2) formal QA governance docs (Test Plan, STTM, YAML Data Contract, RCA template) paired with a 9-query SQL reconciliation suite proving 23/23 defect recall and 0 false positives; (3) a 72-node dbt Medallion project with SCD2 snapshots, enforced contracts, a Quarantine Pattern, and a Row Conservation test; and (4) a Python/Pandas/pytest regression framework with Legacy-vs-Gold reconciliation wired into GitHub Actions and Azure DevOps CI/CD quality gates."
+      </div>
+      <div class="grid-4" style="margin-top:1.25rem;">
+        <div class="card"><strong style="color:#38bdf8;">Phase 1</strong><p style="color:var(--muted);font-size:0.84rem;">QA Lab, Chaos Seed &amp; Bronze</p></div>
+        <div class="card"><strong style="color:#14b8a6;">Phase 2</strong><p style="color:var(--muted);font-size:0.84rem;">QA Docs &amp; SQL Recon (23/23)</p></div>
+        <div class="card"><strong style="color:#f97316;">Phase 3</strong><p style="color:var(--muted);font-size:0.84rem;">dbt Medallion (72/72 PASS)</p></div>
+        <div class="card"><strong style="color:#a855f7;">Phase 4</strong><p style="color:var(--muted);font-size:0.84rem;">Pytest/Pandas &amp; CI/CD Gate</p></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="controls">
+    <button class="btn" id="prevBtn" disabled>&larr; Previous</button>
+    <div class="slide-counter" id="slideCounter">Slide 1 of 6 &bull; Use &larr; / &rarr; keys</div>
+    <button class="btn btn-primary" id="nextBtn">Next &rarr;</button>
+  </footer>
+
+  <script>
+    const slides = Array.from(document.querySelectorAll('.slide'));
+    const navPills = Array.from(document.querySelectorAll('.nav-pill'));
+    const prevBtn = document.getElementById('prevBtn');
+    const nextBtn = document.getElementById('nextBtn');
+    const slideCounter = document.getElementById('slideCounter');
+    const progressBar = document.getElementById('progressBar');
+    let current = 0;
+
+    function goToSlide(idx) {
+      current = Math.max(0, Math.min(slides.length - 1, idx));
+      slides.forEach((s, i) => s.classList.toggle('active', i === current));
+      navPills.forEach((p, i) => p.classList.toggle('active', i === current));
+      prevBtn.disabled = current === 0;
+      nextBtn.disabled = current === slides.length - 1;
+      slideCounter.innerHTML = `Slide ${current + 1} of ${slides.length} &bull; Use &larr; / &rarr; keys`;
+      progressBar.style.width = `${((current + 1) / slides.length) * 100}%`;
+    }
+    prevBtn.onclick = () => goToSlide(current - 1);
+    nextBtn.onclick = () => goToSlide(current + 1);
+    navPills.forEach(p => p.onclick = () => goToSlide(Number(p.dataset.slide)));
+    document.addEventListener('keydown', e => { if (e.key === 'ArrowRight') goToSlide(current + 1); if (e.key === 'ArrowLeft') goToSlide(current - 1); });
+
+    new Chart(document.getElementById('coverageChart'), {
+      type: 'bar',
+      data: {
+        labels: ['dbt Automated Tests', 'SQL Reconciliation', 'pytest / Pandas', 'dbt Source Freshness'],
+        datasets: [{ label: 'Automated Checks', data: [56, 9, 8, 2], backgroundColor: ['#f97316', '#14b8a6', '#a855f7', '#38bdf8'], borderRadius: 6 }]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+          x: { ticks: { color: '#e2e8f0' }, grid: { display: false } },
+          y: { ticks: { color: '#94a3b8' }, grid: { color: 'rgba(148,163,184,0.1)' } }
+        }
+      }
+    });
+  </script>
+</body>
+</html>

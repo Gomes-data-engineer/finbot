@@ -1,0 +1,46 @@
+# Azure DevOps CI/CD Quality Gate Mirror (aligned with enterprise Azure/Databricks stacks)
+# Blocks PR merges and releases if dbt build, source freshness, or pytest reconciliation fails.
+
+trigger:
+  branches:
+    include:
+      - main
+  paths:
+    include:
+      - data-platform/*
+
+pool:
+  vmImage: 'ubuntu-latest'
+
+steps:
+  - task: UsePythonVersion@0
+    inputs:
+      versionSpec: '3.12'
+    displayName: 'Use Python 3.12'
+
+  - script: |
+      python -m pip install --upgrade pip
+      pip install -r data-platform/requirements.txt
+    displayName: 'Install QA & dbt dependencies'
+
+  - script: |
+      python data-platform/seed/generate_synthetic_data.py --seed 42 --inject-defects
+      python data-platform/ingestion/ingest_to_bronze.py --mode defects_injected --engine duckdb
+      python data-platform/qa/sql_reconciliation/run_sql_reconciliation.py --label defects_injected
+    displayName: 'Seed QA Lab, Load Bronze & Run SQL Reconciliation'
+
+  - script: |
+      cd data-platform/dbt
+      dbt source freshness --profiles-dir .
+      dbt build --profiles-dir .
+    displayName: 'Run dbt Source Freshness & Medallion Build (72 nodes)'
+
+  - script: |
+      pytest data-platform/qa/python_framework/test_data_quality_suite.py -v --junitxml=test-results.xml
+    displayName: 'Run Python/Pandas QA Regression Suite'
+
+  - task: PublishTestResults@2
+    condition: succeededOrFailed()
+    inputs:
+      testResultsFiles: '**/test-results.xml'
+      testRunTitle: 'FinBot Data Quality Gate Results'

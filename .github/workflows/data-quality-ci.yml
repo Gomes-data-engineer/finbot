@@ -1,0 +1,49 @@
+name: FinBot Data Quality CI Gate
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'data-platform/**'
+      - '.github/workflows/data-quality-ci.yml'
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  data-quality-gate:
+    name: Build & Validate Medallion Data Platform
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install Data Platform & QA dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r data-platform/requirements.txt
+
+      - name: Generate deterministic synthetic datasets (Clean + Chaos)
+        run: |
+          python data-platform/seed/generate_synthetic_data.py --seed 42
+          python data-platform/seed/generate_synthetic_data.py --seed 42 --inject-defects
+
+      - name: Ingest Chaos dataset to Bronze & verify SQL reconciliation catches defects
+        run: |
+          python data-platform/ingestion/ingest_to_bronze.py --mode defects_injected --engine duckdb
+          python data-platform/qa/sql_reconciliation/run_sql_reconciliation.py --label defects_injected
+
+      - name: Run dbt source freshness & dbt build (Silver + Gold + Snapshots + 56 Tests)
+        working-directory: data-platform/dbt
+        run: |
+          dbt source freshness --profiles-dir .
+          dbt build --profiles-dir .
+
+      - name: Run Python QA Regression & Reconciliation Suite (pytest)
+        run: |
+          pytest data-platform/qa/python_framework/test_data_quality_suite.py -v
