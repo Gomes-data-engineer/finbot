@@ -1,0 +1,45 @@
+contract_name: finbot_gemini_transaction_payload
+version: "1.0"
+owner: finbot-ai-ingestion
+consumer: finbot-data-platform
+table: bronze.raw_gemini_payloads
+sla:
+  freshness_hours: 24
+  max_drift_rate_pct: 0.0
+schema:
+  required_keys:
+    - name: transaction_id
+      type: string
+      format: uuid
+    - name: descricao
+      type: string
+      min_length: 1
+    - name: valor
+      type: number
+    - name: categoria
+      type: string
+      allowed_values:
+        - Alimentação
+        - Transporte
+        - Lazer
+        - Cartão
+        - Fixas
+        - Renda
+        - Outros
+    - name: tipo
+      type: string
+      allowed_values:
+        - despesa
+        - receita
+    - name: parcelas
+      type: integer
+      min: 1
+    - name: data_competencia
+      type: string
+      format: date
+    - name: confidence
+      type: number
+      min: 0.0
+      max: 1.0
+enforcement:
+  on_schema_drift: quarantine_and_fail_ci

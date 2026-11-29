@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FinBot Data Quality Lab — Phase 2: QA Governance &amp; SQL Reconciliation</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #0b1120; --surface: #111827; --surface-2: #1e293b; --border: #334155;
+      --text: #f8fafc; --muted: #94a3b8; --accent: #38bdf8; --accent-2: #818cf8;
+      --green: #22c55e; --amber: #f59e0b; --red: #ef4444; --purple: #a855f7; --teal: #14b8a6;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); line-height: 1.6; }
+    .topbar { position: fixed; top: 0; left: 0; right: 0; z-index: 100; background: rgba(11,17,32,0.92); backdrop-filter: blur(12px); border-bottom: 1px solid var(--border); padding: 0.75rem 2rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+    .brand { display: flex; align-items: center; gap: 0.65rem; font-weight: 700; font-size: 0.95rem; }
+    .badge { background: linear-gradient(135deg, var(--teal), var(--accent)); color: #0b1120; font-weight: 800; font-size: 0.7rem; padding: 0.2rem 0.55rem; border-radius: 999px; text-transform: uppercase; }
+    .nav-pills { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+    .nav-pill { background: transparent; border: 1px solid var(--border); color: var(--muted); padding: 0.35rem 0.75rem; border-radius: 999px; font-size: 0.78rem; cursor: pointer; transition: all 0.2s; }
+    .nav-pill:hover, .nav-pill.active { background: var(--surface-2); color: var(--text); border-color: var(--teal); }
+    .progress-bar { position: fixed; top: 56px; left: 0; height: 3px; background: linear-gradient(90deg, var(--teal), var(--accent)); width: 16.6%; transition: width 0.3s ease; z-index: 101; }
+    main { max-width: 1180px; margin: 0 auto; padding: 5.5rem 1.5rem 5rem; }
+    .slide { display: none; animation: fadeIn 0.35s ease; }
+    .slide.active { display: block; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    .eyebrow { color: var(--teal); font-size: 0.8rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 0.5rem; }
+    h1 { font-size: clamp(2rem, 4vw, 3rem); line-height: 1.15; margin-bottom: 1rem; background: linear-gradient(135deg, #fff 30%, #5eead4 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    h2 { font-size: 1.75rem; margin-bottom: 0.6rem; }
+    .subtitle { color: var(--muted); font-size: 1.06rem; max-width: 800px; margin-bottom: 1.8rem; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1.25rem; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1.1rem; }
+    .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 1rem; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 1.35rem; }
+    .card-highlight { background: linear-gradient(145deg, rgba(20,184,166,0.08), rgba(56,189,248,0.06)); border: 1px solid rgba(20,184,166,0.38); }
+    .kpi-value { font-size: 2.1rem; font-weight: 800; color: var(--teal); line-height: 1.1; }
+    .kpi-label { color: var(--muted); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.05em; margin-top: 0.35rem; }
+    .story-box { border-left: 4px solid var(--teal); background: rgba(20,184,166,0.08); padding: 1.15rem 1.35rem; border-radius: 0 12px 12px 0; margin: 1.4rem 0; }
+    .story-box strong { color: #5eead4; }
+    .flow-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 1.25rem; overflow-x: auto; margin-bottom: 1.25rem; }
+    svg.flowchart { width: 100%; min-width: 860px; height: auto; display: block; }
+    .chart-box { position: relative; height: 320px; width: 100%; }
+    pre { background: #020617; border: 1px solid var(--border); border-radius: 10px; padding: 1rem 1.2rem; overflow-x: auto; font-family: 'Cascadia Code', Consolas, monospace; font-size: 0.82rem; color: #e2e8f0; margin-top: 0.75rem; }
+    code { color: #5eead4; font-family: 'Cascadia Code', Consolas, monospace; }
+    .tabs { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1rem; }
+    .tab-btn { background: var(--surface); border: 1px solid var(--border); color: var(--muted); padding: 0.5rem 0.9rem; border-radius: 9px; cursor: pointer; font-weight: 600; font-size: 0.84rem; }
+    .tab-btn.active, .tab-btn:hover { border-color: var(--teal); color: #fff; background: var(--surface-2); }
+    table { width: 100%; border-collapse: collapse; font-size: 0.86rem; margin-top: 0.65rem; }
+    th, td { text-align: left; padding: 0.6rem 0.75rem; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-size: 0.74rem; text-transform: uppercase; }
+    .pill-pass { background: rgba(34,197,94,0.15); color: var(--green); padding: 0.15rem 0.55rem; border-radius: 999px; font-weight: 700; font-size: 0.74rem; }
+    .pill-fail { background: rgba(239,68,68,0.15); color: var(--red); padding: 0.15rem 0.55rem; border-radius: 999px; font-weight: 700; font-size: 0.74rem; }
+    .pill-warn { background: rgba(245,158,11,0.15); color: var(--amber); padding: 0.15rem 0.55rem; border-radius: 999px; font-weight: 700; font-size: 0.74rem; }
+    .controls { position: fixed; bottom: 0; left: 0; right: 0; background: rgba(11,17,32,0.94); backdrop-filter: blur(10px); border-top: 1px solid var(--border); padding: 0.75rem 2rem; display: flex; justify-content: space-between; align-items: center; z-index: 100; }
+    .btn { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); padding: 0.5rem 1.15rem; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 0.86rem; }
+    .btn-primary { background: linear-gradient(135deg, var(--teal), var(--accent)); color: #0b1120; border: none; }
+    .btn:disabled { opacity: 0.35; cursor: not-allowed; }
+    .slide-counter { color: var(--muted); font-size: 0.85rem; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="badge">Phase 2</span><span>QA Governance &amp; SQL Reconciliation</span></div>
+    <nav class="nav-pills" id="navPills">
+      <button class="nav-pill active" data-slide="0">1. The Story</button>
+      <button class="nav-pill" data-slide="1">2. QA Process Flow</button>
+      <button class="nav-pill" data-slide="2">3. Precision &amp; Recall Charts</button>
+      <button class="nav-pill" data-slide="3">4. SQL Patterns Lab</button>
+      <button class="nav-pill" data-slide="4">5. Real Bug Caught</button>
+      <button class="nav-pill" data-slide="5">6. Interview Pitch</button>
+    </nav>
+  </header>
+  <div class="progress-bar" id="progressBar"></div>
+
+  <main>
+    <!-- SLIDE 1 -->
+    <section class="slide active">
+      <div class="eyebrow">Step 2 Completed &bull; Governance First, Then Complex SQL</div>
+      <h1>Formal QA Process + 100% SQL Defect Detection</h1>
+      <p class="subtitle">
+        Automation without process just runs bad tests faster. In Phase 2, we wrote the <strong>4 core QA governance documents</strong> and built a <strong>9-query SQL reconciliation suite</strong> that caught <strong>23/23 injected defects</strong> with <strong>0 false positives</strong>.
+      </p>
+
+      <div class="story-box">
+        <strong>Mom's Meals Alignment (Initial 90-Day Focus + Stage 3 Interview):</strong>
+        The Mom's Meals JD highlights two immediate priorities: <em>establishing QA documentation (Test Plans, STTM, Defect RCA)</em> and <em>writing complex SQL queries for source-to-target reconciliation, aggregate checks, and discrepancy tracing</em>. Phase 2 delivers both in full.
+      </div>
+
+      <div class="grid-4" style="margin-top:1.4rem;">
+        <div class="card card-highlight">
+          <div class="kpi-value">4</div>
+          <div class="kpi-label">QA Governance Docs</div>
+          <p style="color:var(--muted);font-size:0.82rem;margin-top:0.35rem;">Test Plan, STTM, RCA Template, Gemini Data Contract</p>
+        </div>
+        <div class="card card-highlight">
+          <div class="kpi-value">9</div>
+          <div class="kpi-label">SQL Recon Queries</div>
+          <p style="color:var(--muted);font-size:0.82rem;margin-top:0.35rem;">Window functions, anti-joins, aggregates, JSON drift</p>
+        </div>
+        <div class="card card-highlight">
+          <div class="kpi-value" style="color:var(--green);">23 / 23</div>
+          <div class="kpi-label">Chaos Recall (100%)</div>
+          <p style="color:var(--muted);font-size:0.82rem;margin-top:0.35rem;">Every single injected defect caught across 6 dimensions</p>
+        </div>
+        <div class="card card-highlight">
+          <div class="kpi-value" style="color:var(--accent);">0</div>
+          <div class="kpi-label">Clean False Positives</div>
+          <p style="color:var(--muted);font-size:0.82rem;margin-top:0.35rem;">9/9 PASS on the clean baseline dataset</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 2: FLUXOGRAM -->
+    <section class="slide">
+      <div class="eyebrow">QA Lifecycle &amp; Governance Flow</div>
+      <h2>How QA Process Connects Requirements to SQL Evidence</h2>
+      <p class="subtitle">Every SQL check traces directly back to a written rule in the Test Plan &amp; STTM, and logs auditable evidence into <code>meta.dq_test_results</code>.</p>
+
+      <div class="flow-wrap">
+        <svg class="flowchart" viewBox="0 0 980 310" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M 0 0 L 10 5 L 0 10 z" fill="#14b8a6" />
+            </marker>
+          </defs>
+          <rect x="15" y="45" width="205" height="145" rx="12" fill="#1e293b" stroke="#14b8a6" stroke-width="2"/>
+          <text x="117" y="74" text-anchor="middle" fill="#5eead4" font-size="12" font-weight="700">1. QA GOVERNANCE DOCS</text>
+          <text x="117" y="100" text-anchor="middle" fill="#f8fafc" font-size="12">TEST_PLAN.md</text>
+          <text x="117" y="122" text-anchor="middle" fill="#f8fafc" font-size="12">SOURCE_TO_TARGET.md</text>
+          <text x="117" y="144" text-anchor="middle" fill="#f8fafc" font-size="12">DATA_CONTRACT.yaml</text>
+          <text x="117" y="166" text-anchor="middle" fill="#94a3b8" font-size="11">Severity &amp; SLA Rules</text>
+
+          <line x1="220" y1="118" x2="275" y2="118" stroke="#14b8a6" stroke-width="2.5" marker-end="url(#arr)"/>
+
+          <rect x="280" y="45" width="215" height="145" rx="12" fill="#1e293b" stroke="#38bdf8" stroke-width="2"/>
+          <text x="387" y="74" text-anchor="middle" fill="#38bdf8" font-size="12" font-weight="700">2. SQL RECON SUITE (9)</text>
+          <text x="387" y="100" text-anchor="middle" fill="#e2e8f0" font-size="11">01a/b: PK &amp; Natural Key Dups</text>
+          <text x="387" y="120" text-anchor="middle" fill="#e2e8f0" font-size="11">02: Nulls &amp; Blank Strings</text>
+          <text x="387" y="140" text-anchor="middle" fill="#e2e8f0" font-size="11">03a/b: Parent-Child Totals</text>
+          <text x="387" y="160" text-anchor="middle" fill="#e2e8f0" font-size="11">04/05/06: FKs, Drift &amp; SLA</text>
+
+          <line x1="495" y1="118" x2="550" y2="118" stroke="#14b8a6" stroke-width="2.5" marker-end="url(#arr)"/>
+
+          <rect x="555" y="45" width="190" height="145" rx="12" fill="#1e293b" stroke="#22c55e" stroke-width="2"/>
+          <text x="650" y="74" text-anchor="middle" fill="#22c55e" font-size="12" font-weight="700">3. AUDIT LOGGING</text>
+          <text x="650" y="102" text-anchor="middle" fill="#f8fafc" font-size="12" font-weight="600">meta.dq_test_results</text>
+          <text x="650" y="126" text-anchor="middle" fill="#94a3b8" font-size="11">run_id | dq_dimension</text>
+          <text x="650" y="146" text-anchor="middle" fill="#94a3b8" font-size="11">status (PASS/FAIL/WARN)</text>
+          <text x="650" y="166" text-anchor="middle" fill="#94a3b8" font-size="11">failed_rows / total_rows</text>
+
+          <line x1="745" y1="118" x2="795" y2="118" stroke="#14b8a6" stroke-width="2.5" marker-end="url(#arr)"/>
+
+          <rect x="800" y="45" width="165" height="145" rx="12" fill="#1e293b" stroke="#ef4444" stroke-width="2"/>
+          <text x="882" y="74" text-anchor="middle" fill="#f87171" font-size="12" font-weight="700">4. DEFECT &amp; RCA</text>
+          <text x="882" y="102" text-anchor="middle" fill="#f8fafc" font-size="11">CRITICAL &rarr; Block</text>
+          <text x="882" y="124" text-anchor="middle" fill="#fbbf24" font-size="11">WARNING &rarr; Alert</text>
+          <text x="882" y="148" text-anchor="middle" fill="#94a3b8" font-size="11">DEFECT_RCA_TEMPLATE</text>
+          <text x="882" y="168" text-anchor="middle" fill="#94a3b8" font-size="10">5-Whys + SQL Evidence</text>
+        </svg>
+      </div>
+    </section>
+
+    <!-- SLIDE 3: CHARTS -->
+    <section class="slide">
+      <div class="eyebrow">Verified Execution Telemetry</div>
+      <h2>Clean Baseline vs. Chaos Dataset Detection</h2>
+      <p class="subtitle">A good QA test suite must prove <strong>two things</strong>: it catches real defects (100% recall on Chaos) AND it stays quiet when data is healthy (0 false positives on Clean).</p>
+
+      <div class="grid-2">
+        <div class="card">
+          <h3 style="font-size:1rem;margin-bottom:0.5rem;">Defects Caught per SQL Check (Chaos vs. Clean)</h3>
+          <div class="chart-box"><canvas id="sqlChecksChart"></canvas></div>
+        </div>
+        <div class="card">
+          <h3 style="font-size:1rem;margin-bottom:0.5rem;">Ground Truth vs. SQL Detected (By Dimension)</h3>
+          <div class="chart-box"><canvas id="recallChart"></canvas></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 4: INTERACTIVE SQL LAB -->
+    <section class="slide">
+      <div class="eyebrow">Stage 3 Technical Interview Prep</div>
+      <h2>Interactive SQL Reconciliation Patterns Lab</h2>
+      <p class="subtitle">Click each pattern to study the exact SQL we ran against <code>bronze.*</code>—these are the 5 classic SQL patterns asked in Data Quality Engineer technical interviews.</p>
+
+      <div class="tabs" id="sqlTabs"></div>
+      <div class="card card-highlight" id="sqlDetail"></div>
+    </section>
+
+    <!-- SLIDE 5: REAL QA CATCH STORY -->
+    <section class="slide">
+      <div class="eyebrow">Real-World QA Moment</div>
+      <h2>Bonus Lesson: A Real Test-Data Bug We Caught Live!</h2>
+      <p class="subtitle">During Phase 2 verification, our SQL suite initially returned <strong>22/23</strong> instead of <strong>23/23</strong>—and immediately exposed a subtle bug in our own test fixture generator!</p>
+
+      <div class="grid-2">
+        <div class="card">
+          <h3 style="color:var(--red);margin-bottom:0.5rem;">What Happened (Symptom)</h3>
+          <p style="color:var(--muted);font-size:0.92rem;">
+            <code>01b_natural_key_duplicates.sql</code> caught only <strong>1</strong> of the 2 expected natural-key duplicates. Why? Because in <code>generate_synthetic_data.py</code>, defect #2 (Completeness) mutated <code>transacoes[15]["descricao"] = ""</code> <em>after</em> defect #1 (Uniqueness) had already cloned <code>transacoes[15]</code>!
+          </p>
+        </div>
+        <div class="card">
+          <h3 style="color:var(--green);margin-bottom:0.5rem;">How We Fixed &amp; Verified (RCA)</h3>
+          <p style="color:var(--muted);font-size:0.92rem;">
+            We isolated the row index ranges for each fault injector (`0..15` for Uniqueness, `25..31` for Completeness), re-ran the pipeline, and immediately achieved <strong>23/23 (100% recall)</strong> with <strong>0 false positives</strong> on the clean baseline.
+          </p>
+        </div>
+      </div>
+      <div class="story-box" style="margin-top:1.25rem;">
+        <strong>Why this is gold in an interview:</strong> Real QA engineers validate their <em>tests</em> using known-bad fixtures (mutation / chaos testing). Catching a test-fixture collision proves you don't blindly trust green checkmarks!
+      </div>
+    </section>
+
+    <!-- SLIDE 6: INTERVIEW PITCH -->
+    <section class="slide">
+      <div class="eyebrow">Storytelling &amp; Next Step</div>
+      <h2>How to Explain Phase 2 + Moving to Phase 3 (dbt)</h2>
+      <div class="story-box">
+        <strong>60-Second Interview Story:</strong><br/>
+        "Before automating in dbt, I established the QA governance baseline: a Test Plan tied to the 6 data quality dimensions with CRITICAL vs. WARNING severity gates, a Source-to-Target Mapping from OLTP to Gold, a YAML Data Contract for our AI JSON payloads, and an RCA defect template. Then I built a 9-query SQL reconciliation suite using window functions, anti-joins, parent-child aggregate checks, and JSON extraction. I proved 100% recall (23/23 defects caught on the fault-injected dataset) and 0 false positives on the clean baseline, logging every run into <code>meta.dq_test_results</code>."
+      </div>
+      <div class="card card-highlight">
+        <h3 style="color:var(--teal);margin-bottom:0.4rem;">Up Next: Phase 3 — dbt Medallion Models &amp; Automated Tests</h3>
+        <p style="color:var(--muted);font-size:0.92rem;">
+          Next, we turn these manual SQL checks into production-grade <strong>dbt Core</strong> models (`bronze &rarr; silver &rarr; gold`), SCD Type 2 snapshots, quarantine tables, custom generic tests, singular tests, and source freshness!
+        </p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="controls">
+    <button class="btn" id="prevBtn" disabled>&larr; Previous</button>
+    <div class="slide-counter" id="slideCounter">Slide 1 of 6 &bull; Use &larr; / &rarr; keys</div>
+    <button class="btn btn-primary" id="nextBtn">Next &rarr;</button>
+  </footer>
+
+  <script>
+    const slides = Array.from(document.querySelectorAll('.slide'));
+    const navPills = Array.from(document.querySelectorAll('.nav-pill'));
+    const prevBtn = document.getElementById('prevBtn');
+    const nextBtn = document.getElementById('nextBtn');
+    const slideCounter = document.getElementById('slideCounter');
+    const progressBar = document.getElementById('progressBar');
+    let current = 0;
+
+    function goToSlide(idx) {
+      current = Math.max(0, Math.min(slides.length - 1, idx));
+      slides.forEach((s, i) => s.classList.toggle('active', i === current));
+      navPills.forEach((p, i) => p.classList.toggle('active', i === current));
+      prevBtn.disabled = current === 0;
+      nextBtn.disabled = current === slides.length - 1;
+      slideCounter.innerHTML = `Slide ${current + 1} of ${slides.length} &bull; Use &larr; / &rarr; keys`;
+      progressBar.style.width = `${((current + 1) / slides.length) * 100}%`;
+    }
+    prevBtn.onclick = () => goToSlide(current - 1);
+    nextBtn.onclick = () => goToSlide(current + 1);
+    navPills.forEach(p => p.onclick = () => goToSlide(Number(p.dataset.slide)));
+    document.addEventListener('keydown', e => { if (e.key === 'ArrowRight') goToSlide(current + 1); if (e.key === 'ArrowLeft') goToSlide(current - 1); });
+
+    new Chart(document.getElementById('sqlChecksChart'), {
+      type: 'bar',
+      data: {
+        labels: ['01a PK Dup', '01b NatKey Dup', '02 Complete', '03a Installment', '03b Invoice', '04 Orphan FK', '05a Domain', '05b JSON Drift', '06 Timeliness'],
+        datasets: [
+          { label: 'Chaos Dataset (Detected)', data: [2, 2, 5, 2, 2, 3, 2, 3, 2], backgroundColor: '#ef4444', borderRadius: 5 },
+          { label: 'Clean Baseline (False Positives)', data: [0, 0, 0, 0, 0, 0, 0, 0, 0], backgroundColor: '#22c55e', borderRadius: 5 }
+        ]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { labels: { color: '#e2e8f0' } } },
+        scales: {
+          x: { ticks: { color: '#94a3b8', font: { size: 10 } }, grid: { display: false } },
+          y: { ticks: { color: '#94a3b8', stepSize: 1 }, grid: { color: 'rgba(148,163,184,0.1)' } }
+        }
+      }
+    });
+
+    new Chart(document.getElementById('recallChart'), {
+      type: 'radar',
+      data: {
+        labels: ['Uniqueness', 'Completeness', 'Accuracy', 'Consistency', 'Validity', 'Timeliness'],
+        datasets: [
+          { label: 'Injected Ground Truth', data: [4, 5, 4, 3, 5, 2], borderColor: '#38bdf8', backgroundColor: 'rgba(56,189,248,0.15)', borderWidth: 2 },
+          { label: 'SQL Suite Detected', data: [4, 5, 4, 3, 5, 2], borderColor: '#22c55e', backgroundColor: 'rgba(34,197,94,0.15)', borderDash: [5, 4], borderWidth: 2 }
+        ]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { labels: { color: '#e2e8f0' } } },
+        scales: { r: { angleLines: { color: '#334155' }, grid: { color: '#334155' }, pointLabels: { color: '#e2e8f0' }, ticks: { display: false } } }
+      }
+    });
+
+    const patterns = [
+      {
+        title: '1. Window Function Deduplication',
+        dim: 'Uniqueness (4 caught)',
+        explain: 'Catches natural-key duplicates even when an upstream retry generated a brand-new UUID.',
+        sql: `WITH ranked AS (\n  SELECT id, id_usuario, descricao, valor, data_competencia, data_registro,\n         ROW_NUMBER() OVER (\n           PARTITION BY id_usuario, descricao, valor, data_competencia, data_registro\n           ORDER BY id\n         ) AS rn\n  FROM bronze.transacoes\n)\nSELECT id, descricao, valor FROM ranked WHERE rn > 1;`
+      },
+      {
+        title: '2. Parent-to-Child Aggregate Reconciliation',
+        dim: 'Accuracy (4 caught)',
+        explain: 'Reconciles parent summary totals (parcelamentos & faturas) against deduplicated child line-item sums with a 0.01 rounding tolerance.',
+        sql: `SELECT p.id, p.valor_total AS parent_total,\n       ABS(SUM(t.valor)) AS child_sum,\n       p.valor_total - ABS(SUM(t.valor)) AS variance_brl\nFROM bronze.parcelamentos p\nLEFT JOIN (SELECT DISTINCT id, id_parcelamento, valor FROM bronze.transacoes) t\n  ON t.id_parcelamento = p.id\nGROUP BY 1, 2\nHAVING ABS(p.valor_total - COALESCE(ABS(SUM(t.valor)), 0)) > 0.01;`
+      },
+      {
+        title: '3. Anti-Join Referential Integrity',
+        dim: 'Consistency (3 caught)',
+        explain: 'Finds orphan foreign keys where a child transaction references a non-existent parent invoice.',
+        sql: `SELECT t.id, t.id_fatura AS orphan_fk, t.descricao\nFROM bronze.transacoes t\nLEFT JOIN bronze.faturas f ON t.id_fatura = f.id\nWHERE t.id_fatura IS NOT NULL AND f.id IS NULL;`
+      },
+      {
+        title: '4. Semi-Structured JSON Contract Validation',
+        dim: 'Validity / Schema Drift (3 caught)',
+        explain: 'Detects when an LLM or external API renames a JSON key ("valor" -> "amount") or changes numeric types to formatted strings.',
+        sql: `SELECT payload_id, schema_version, raw_json\nFROM bronze.raw_gemini_payloads\nWHERE json_extract_string(raw_json, '$.valor') IS NULL\n   OR json_extract_string(raw_json, '$.categoria') IS NULL\n   OR TRY_CAST(json_extract_string(raw_json, '$.valor') AS DOUBLE) IS NULL;`
+      },
+      {
+        title: '5. SLA Timeliness / Late-Arriving Lag',
+        dim: 'Timeliness (2 caught)',
+        explain: 'Flags records arriving more than 15 days after their accounting competence date (risk of silent restatement).',
+        sql: `SELECT id, data_competencia, data_registro,\n       DATEDIFF('day', CAST(data_competencia AS DATE), CAST(data_registro AS DATE)) AS lag_days\nFROM bronze.transacoes\nWHERE DATEDIFF('day', CAST(data_competencia AS DATE), CAST(data_registro AS DATE)) > 15;`
+      }
+    ];
+
+    const sqlTabs = document.getElementById('sqlTabs');
+    const sqlDetail = document.getElementById('sqlDetail');
+    function renderSql(i) {
+      const p = patterns[i];
+      Array.from(sqlTabs.children).forEach((b, idx) => b.classList.toggle('active', idx === i));
+      sqlDetail.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;"><h3>${p.title}</h3><span class="pill-fail">${p.dim}</span></div><p style="color:var(--muted);margin-top:0.5rem;">${p.explain}</p><pre>${p.sql}</pre>`;
+    }
+    patterns.forEach((p, idx) => {
+      const b = document.createElement('button');
+      b.className = 'tab-btn' + (idx === 0 ? ' active' : '');
+      b.textContent = p.title;
+      b.onclick = () => renderSql(idx);
+      sqlTabs.appendChild(b);
+    });
+    renderSql(0);
+  </script>
+</body>
+</html>

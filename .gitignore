@@ -35,3 +35,4 @@ Thumbs.db
 *.duckdb.wal
 data-platform/seed/output/
 data-platform/ingestion/last_run_*.json
+data-platform/qa/sql_reconciliation/last_recon_*.json

@@ -378,7 +378,7 @@ def generate_dataset(
 
         # 2. COMPLETENESS: 3 transactions missing category + 2 with blank description
         for idx in range(3):
-            target = transacoes[10 + idx]
+            target = transacoes[25 + idx]
             target["id_categoria"] = None
             defect_log["completeness"].append({
                 "table": "transacoes",
@@ -386,7 +386,7 @@ def generate_dataset(
                 "type": "null_id_categoria",
             })
         for idx in range(2):
-            target = transacoes[15 + idx]
+            target = transacoes[30 + idx]
             target["descricao"] = ""
             defect_log["completeness"].append({
                 "table": "transacoes",
