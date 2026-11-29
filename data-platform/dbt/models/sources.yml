@@ -1,0 +1,32 @@
+version: 2
+
+sources:
+  - name: bronze
+    schema: bronze
+    description: "Immutable raw landing zone from FinBot OLTP and Gemini AI payloads."
+    tables:
+      - name: usuarios
+      - name: categorias
+      - name: contas
+      - name: cartoes
+      - name: faturas
+      - name: parcelamentos
+      - name: transacoes
+        loaded_at_field: "CAST(_ingested_at AS TIMESTAMP)"
+        freshness:
+          warn_after: {count: 24, period: hour}
+          error_after: {count: 48, period: hour}
+      - name: metas
+      - name: dividas
+      - name: raw_gemini_payloads
+        loaded_at_field: "CAST(_ingested_at AS TIMESTAMP)"
+        freshness:
+          warn_after: {count: 24, period: hour}
+          error_after: {count: 48, period: hour}
+
+  - name: meta
+    schema: meta
+    description: "Pipeline control & Data Quality audit metadata tables."
+    tables:
+      - name: ingestion_state
+      - name: dq_test_results

@@ -36,3 +36,6 @@ Thumbs.db
 data-platform/seed/output/
 data-platform/ingestion/last_run_*.json
 data-platform/qa/sql_reconciliation/last_recon_*.json
+data-platform/dbt/target/
+data-platform/dbt/logs/
+data-platform/dbt/dbt_packages/

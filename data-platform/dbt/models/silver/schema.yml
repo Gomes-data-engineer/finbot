@@ -1,0 +1,69 @@
+version: 2
+
+models:
+  - name: stg_users
+    columns:
+      - name: user_id
+        tests: [unique, not_null]
+      - name: email_masked
+        tests: [unique, not_null, not_blank_string]
+
+  - name: stg_categories
+    columns:
+      - name: category_id
+        tests: [unique, not_null]
+      - name: category_name
+        tests: [unique, not_null, not_blank_string]
+
+  - name: stg_cards
+    columns:
+      - name: card_id
+        tests: [unique, not_null]
+      - name: credit_limit_brl
+        tests: [non_negative_or_null]
+      - name: card_network
+        tests:
+          - accepted_values:
+              values: ['Mastercard', 'Visa']
+
+  - name: stg_invoices
+    columns:
+      - name: invoice_id
+        tests: [unique, not_null]
+      - name: invoice_status
+        tests:
+          - accepted_values:
+              values: ['aberta', 'fechada', 'paga', 'atrasada']
+
+  - name: stg_transactions
+    columns:
+      - name: transaction_id
+        tests: [unique, not_null]
+      - name: user_id
+        tests:
+          - not_null
+          - relationships:
+              to: ref('stg_users')
+              field: user_id
+      - name: category_id
+        tests:
+          - not_null
+          - relationships:
+              to: ref('stg_categories')
+              field: category_id
+      - name: description
+        tests: [not_null, not_blank_string]
+      - name: transaction_type
+        tests:
+          - accepted_values:
+              values: ['income', 'expense']
+
+  - name: quarantine_transactions
+    columns:
+      - name: quarantine_reason
+        tests: [not_null]
+
+  - name: stg_gemini_events
+    columns:
+      - name: payload_id
+        tests: [unique, not_null]

@@ -1,0 +1,80 @@
+version: 2
+
+models:
+  - name: dim_users
+    columns:
+      - name: user_id
+        tests: [unique, not_null]
+
+  - name: dim_categories
+    columns:
+      - name: category_id
+        tests: [unique, not_null]
+
+  - name: dim_cards
+    columns:
+      - name: card_id
+        tests: [unique, not_null]
+
+  - name: fct_transactions
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: transaction_id
+        data_type: varchar
+        tests: [unique, not_null]
+      - name: user_id
+        data_type: varchar
+        tests:
+          - not_null
+          - relationships:
+              to: ref('dim_users')
+              field: user_id
+      - name: category_id
+        data_type: varchar
+        tests:
+          - not_null
+          - relationships:
+              to: ref('dim_categories')
+              field: category_id
+      - name: category_name
+        data_type: varchar
+        tests: [not_null]
+      - name: invoice_id
+        data_type: varchar
+      - name: installment_plan_id
+        data_type: varchar
+      - name: description
+        data_type: varchar
+        tests: [not_null, not_blank_string]
+      - name: amount_brl
+        data_type: decimal(12,2)
+        tests: [not_null]
+      - name: transaction_type
+        data_type: varchar
+        tests:
+          - accepted_values:
+              values: ['income', 'expense']
+      - name: competence_date
+        data_type: date
+        tests: [not_null]
+      - name: competence_month
+        data_type: date
+        tests: [not_null]
+      - name: reporting_lag_days
+        data_type: integer
+      - name: source_batch_id
+        data_type: varchar
+        tests: [not_null]
+
+  - name: mart_monthly_cashflow
+    columns:
+      - name: user_id
+        tests: [not_null]
+      - name: competence_month
+        tests: [not_null]
+      - name: total_income_brl
+        tests: [non_negative_or_null]
+      - name: total_expense_brl
+        tests: [non_negative_or_null]

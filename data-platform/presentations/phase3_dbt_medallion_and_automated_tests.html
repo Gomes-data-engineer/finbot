@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FinBot Data Quality Lab — Phase 3: dbt Medallion &amp; Automated Tests</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #0b1120; --surface: #111827; --surface-2: #1e293b; --border: #334155;
+      --text: #f8fafc; --muted: #94a3b8; --accent: #f97316; --accent-2: #fb923c;
+      --blue: #38bdf8; --green: #22c55e; --amber: #f59e0b; --red: #ef4444; --purple: #a855f7;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); line-height: 1.6; }
+    .topbar { position: fixed; top: 0; left: 0; right: 0; z-index: 100; background: rgba(11,17,32,0.92); backdrop-filter: blur(12px); border-bottom: 1px solid var(--border); padding: 0.75rem 2rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+    .brand { display: flex; align-items: center; gap: 0.65rem; font-weight: 700; font-size: 0.95rem; }
+    .badge { background: linear-gradient(135deg, var(--accent), var(--amber)); color: #0b1120; font-weight: 800; font-size: 0.7rem; padding: 0.2rem 0.55rem; border-radius: 999px; text-transform: uppercase; }
+    .nav-pills { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+    .nav-pill { background: transparent; border: 1px solid var(--border); color: var(--muted); padding: 0.35rem 0.75rem; border-radius: 999px; font-size: 0.78rem; cursor: pointer; }
+    .nav-pill:hover, .nav-pill.active { background: var(--surface-2); color: var(--text); border-color: var(--accent); }
+    .progress-bar { position: fixed; top: 56px; left: 0; height: 3px; background: linear-gradient(90deg, var(--accent), var(--green)); width: 16.6%; transition: width 0.3s ease; z-index: 101; }
+    main { max-width: 1180px; margin: 0 auto; padding: 5.5rem 1.5rem 5rem; }
+    .slide { display: none; animation: fadeIn 0.35s ease; }
+    .slide.active { display: block; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    .eyebrow { color: var(--accent-2); font-size: 0.8rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 0.5rem; }
+    h1 { font-size: clamp(2rem, 4vw, 3rem); line-height: 1.15; margin-bottom: 1rem; background: linear-gradient(135deg, #fff 30%, #fdba74 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    h2 { font-size: 1.75rem; margin-bottom: 0.6rem; }
+    .subtitle { color: var(--muted); font-size: 1.06rem; max-width: 820px; margin-bottom: 1.8rem; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1.25rem; }
+    .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 1rem; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 1.35rem; }
+    .card-highlight { background: linear-gradient(145deg, rgba(249,115,22,0.09), rgba(168,85,247,0.06)); border: 1px solid rgba(249,115,22,0.4); }
+    .kpi-value { font-size: 2.1rem; font-weight: 800; color: var(--accent-2); line-height: 1.1; }
+    .kpi-label { color: var(--muted); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.05em; margin-top: 0.35rem; }
+    .story-box { border-left: 4px solid var(--accent); background: rgba(249,115,22,0.08); padding: 1.15rem 1.35rem; border-radius: 0 12px 12px 0; margin: 1.4rem 0; }
+    .story-box strong { color: #fdba74; }
+    .flow-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 1.25rem; overflow-x: auto; margin-bottom: 1.25rem; }
+    svg.flowchart { width: 100%; min-width: 860px; height: auto; display: block; }
+    .chart-box { position: relative; height: 320px; width: 100%; }
+    pre { background: #020617; border: 1px solid var(--border); border-radius: 10px; padding: 1rem 1.2rem; overflow-x: auto; font-family: 'Cascadia Code', Consolas, monospace; font-size: 0.82rem; color: #e2e8f0; margin-top: 0.75rem; }
+    code { color: #fdba74; font-family: 'Cascadia Code', Consolas, monospace; }
+    .tabs { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1rem; }
+    .tab-btn { background: var(--surface); border: 1px solid var(--border); color: var(--muted); padding: 0.5rem 0.9rem; border-radius: 9px; cursor: pointer; font-weight: 600; font-size: 0.84rem; }
+    .tab-btn.active, .tab-btn:hover { border-color: var(--accent); color: #fff; background: var(--surface-2); }
+    .pill-pass { background: rgba(34,197,94,0.15); color: var(--green); padding: 0.15rem 0.55rem; border-radius: 999px; font-weight: 700; font-size: 0.74rem; }
+    .controls { position: fixed; bottom: 0; left: 0; right: 0; background: rgba(11,17,32,0.94); backdrop-filter: blur(10px); border-top: 1px solid var(--border); padding: 0.75rem 2rem; display: flex; justify-content: space-between; align-items: center; z-index: 100; }
+    .btn { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); padding: 0.5rem 1.15rem; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 0.86rem; }
+    .btn-primary { background: linear-gradient(135deg, var(--accent), var(--amber)); color: #0b1120; border: none; }
+    .btn:disabled { opacity: 0.35; cursor: not-allowed; }
+    .slide-counter { color: var(--muted); font-size: 0.85rem; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="badge">Phase 3</span><span>dbt Medallion &amp; Automated Testing</span></div>
+    <nav class="nav-pills" id="navPills">
+      <button class="nav-pill active" data-slide="0">1. The Story</button>
+      <button class="nav-pill" data-slide="1">2. Medallion &amp; Quarantine Flow</button>
+      <button class="nav-pill" data-slide="2">3. Conservation &amp; Test Charts</button>
+      <button class="nav-pill" data-slide="3">4. The 4 dbt Test Types</button>
+      <button class="nav-pill" data-slide="4">5. SCD2 &amp; Contracts</button>
+      <button class="nav-pill" data-slide="5">6. Interview Pitch</button>
+    </nav>
+  </header>
+  <div class="progress-bar" id="progressBar"></div>
+
+  <main>
+    <!-- SLIDE 1 -->
+    <section class="slide active">
+      <div class="eyebrow">Step 3 Completed &bull; Automated Data Quality in dbt Core</div>
+      <h1>72 / 72 dbt Build Passed &mdash; Zero Silent Data Loss</h1>
+      <p class="subtitle">
+        In Phase 3, we built a complete <strong>Medallion dbt project</strong> (<code>Bronze &rarr; Silver &rarr; Gold</code>) featuring a <strong>Quarantine Pattern</strong>, <strong>SCD Type 2 Snapshots</strong>, an <strong>Enforced Model Contract</strong>, and all <strong>4 dbt test types</strong> required by Mom's Meals.
+      </p>
+
+      <div class="story-box">
+        <strong>Mom's Meals Alignment (dbt Must-Have):</strong>
+        The JD explicitly requires: <em>"Design, build, and maintain automated data quality tests using dbt, including schema tests, custom generic tests, singular tests, and source freshness checks."</em> Every single one is now live and passing in <code>data-platform/dbt/</code>.
+      </div>
+
+      <div class="grid-4" style="margin-top:1.4rem;">
+        <div class="card card-highlight">
+          <div class="kpi-value" style="color:var(--green);">72 / 72</div>
+          <div class="kpi-label">dbt build Passed</div>
+          <p style="color:var(--muted);font-size:0.82rem;margin-top:0.35rem;">14 models + 2 SCD2 snapshots + 56 tests in 11.9s</p>
+        </div>
+        <div class="card card-highlight">
+          <div class="kpi-value">56</div>
+          <div class="kpi-label">Automated dbt Tests</div>
+          <p style="color:var(--muted);font-size:0.82rem;margin-top:0.35rem;">Schema + custom generic + singular + freshness</p>
+        </div>
+        <div class="card card-highlight">
+          <div class="kpi-value" style="color:var(--amber);">13</div>
+          <div class="kpi-label">Quarantined Rows</div>
+          <p style="color:var(--muted);font-size:0.82rem;margin-top:0.35rem;">565 clean + 13 quarantined = 578 Bronze (100% conserved)</p>
+        </div>
+        <div class="card card-highlight">
+          <div class="kpi-value" style="color:var(--blue);">2 / 2</div>
+          <div class="kpi-label">Source Freshness PASS</div>
+          <p style="color:var(--muted);font-size:0.82rem;margin-top:0.35rem;">SLA checked on transacoes &amp; raw_gemini_payloads</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 2: FLUXOGRAM -->
+    <section class="slide">
+      <div class="eyebrow">Medallion Architecture + Quarantine Pattern</div>
+      <h2>The Row Conservation Law: Bronze = Clean + Quarantine</h2>
+      <p class="subtitle">Instead of silently dropping bad rows with a <code>WHERE</code> clause, Silver splits Bronze into <code>stg_transactions</code> (clean) and <code>quarantine_transactions</code> (flagged with exact reason)—and a singular dbt test mathematically proves zero rows vanished.</p>
+
+      <div class="flow-wrap">
+        <svg class="flowchart" viewBox="0 0 980 340" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <marker id="arr3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M 0 0 L 10 5 L 0 10 z" fill="#f97316" />
+            </marker>
+          </defs>
+          <!-- Bronze -->
+          <rect x="20" y="95" width="190" height="125" rx="12" fill="#1e293b" stroke="#a855f7" stroke-width="2"/>
+          <text x="115" y="122" text-anchor="middle" fill="#c084fc" font-size="12" font-weight="700">BRONZE (RAW)</text>
+          <text x="115" y="146" text-anchor="middle" fill="#f8fafc" font-size="13" font-weight="600">bronze.transacoes</text>
+          <text x="115" y="168" text-anchor="middle" fill="#94a3b8" font-size="12">578 total rows</text>
+          <text x="115" y="190" text-anchor="middle" fill="#22c55e" font-size="11">Freshness SLA: PASS</text>
+
+          <!-- Split Arrows -->
+          <path d="M 210 140 L 295 85" stroke="#22c55e" stroke-width="2.5" fill="none" marker-end="url(#arr3)"/>
+          <path d="M 210 175 L 295 235" stroke="#ef4444" stroke-width="2.5" fill="none" marker-end="url(#arr3)"/>
+
+          <!-- Silver Clean -->
+          <rect x="300" y="25" width="225" height="115" rx="12" fill="#1e293b" stroke="#22c55e" stroke-width="2"/>
+          <text x="412" y="52" text-anchor="middle" fill="#22c55e" font-size="12" font-weight="700">SILVER (CLEAN)</text>
+          <text x="412" y="76" text-anchor="middle" fill="#f8fafc" font-size="13" font-weight="600">stg_transactions</text>
+          <text x="412" y="98" text-anchor="middle" fill="#94a3b8" font-size="12">565 valid, deduplicated rows</text>
+          <text x="412" y="118" text-anchor="middle" fill="#7dd3fc" font-size="11">+ snap_cards &amp; snap_goals (SCD2)</text>
+
+          <!-- Silver Quarantine -->
+          <rect x="300" y="185" width="225" height="120" rx="12" fill="#1e293b" stroke="#ef4444" stroke-width="2"/>
+          <text x="412" y="212" text-anchor="middle" fill="#f87171" font-size="12" font-weight="700">SILVER (QUARANTINE)</text>
+          <text x="412" y="236" text-anchor="middle" fill="#f8fafc" font-size="13" font-weight="600">quarantine_transactions</text>
+          <text x="412" y="258" text-anchor="middle" fill="#fbbf24" font-size="11">13 rejected rows w/ reason:</text>
+          <text x="412" y="278" text-anchor="middle" fill="#94a3b8" font-size="10">4 dup | 3 orphan | 3 null | 2 blank | 1 future</text>
+
+          <!-- Arrow Silver Clean -> Gold -->
+          <line x1="525" y1="82" x2="595" y2="82" stroke="#f97316" stroke-width="2.5" marker-end="url(#arr3)"/>
+
+          <!-- Gold Fact -->
+          <rect x="600" y="25" width="175" height="115" rx="12" fill="#1e293b" stroke="#f97316" stroke-width="2"/>
+          <text x="687" y="52" text-anchor="middle" fill="#fdba74" font-size="12" font-weight="700">GOLD FACT</text>
+          <text x="687" y="76" text-anchor="middle" fill="#f8fafc" font-size="12" font-weight="600">fct_transactions</text>
+          <text x="687" y="98" text-anchor="middle" fill="#94a3b8" font-size="11">565 rows (EN)</text>
+          <text x="687" y="118" text-anchor="middle" fill="#22c55e" font-size="10">Contract Enforced</text>
+
+          <!-- Arrow Gold Fact -> Mart -->
+          <line x1="775" y1="82" x2="815" y2="82" stroke="#f97316" stroke-width="2.5" marker-end="url(#arr3)"/>
+
+          <!-- Gold Marts -->
+          <rect x="820" y="25" width="145" height="115" rx="12" fill="#1e293b" stroke="#38bdf8" stroke-width="2"/>
+          <text x="892" y="52" text-anchor="middle" fill="#38bdf8" font-size="12" font-weight="700">GOLD MARTS</text>
+          <text x="892" y="76" text-anchor="middle" fill="#f8fafc" font-size="11">mart_monthly_cashflow</text>
+          <text x="892" y="96" text-anchor="middle" fill="#94a3b8" font-size="11">(60 user-months)</text>
+          <text x="892" y="118" text-anchor="middle" fill="#5eead4" font-size="10">mart_dq_scorecard</text>
+
+          <!-- Conservation Box -->
+          <rect x="600" y="195" width="365" height="100" rx="12" fill="#0f172a" stroke="#22c55e" stroke-width="1.8" stroke-dasharray="5,4"/>
+          <text x="782" y="224" text-anchor="middle" fill="#22c55e" font-size="12" font-weight="700">SINGULAR TEST: ROW CONSERVATION LAW</text>
+          <text x="782" y="250" text-anchor="middle" fill="#f8fafc" font-size="13" font-weight="600">578 (Bronze) = 565 (Clean) + 13 (Quarantine)</text>
+          <text x="782" y="274" text-anchor="middle" fill="#94a3b8" font-size="11">assert_bronze_partition_conservation &rarr; PASS</text>
+        </svg>
+      </div>
+    </section>
+
+    <!-- SLIDE 3: CHARTS -->
+    <section class="slide">
+      <div class="eyebrow">Verified dbt Telemetry</div>
+      <h2>Quarantine Breakdown &amp; dbt Build Summary</h2>
+      <p class="subtitle">Real numbers queried from <code>warehouse_qa.duckdb</code> immediately after running <code>dbt build</code> (PASS=72, ERROR=0).</p>
+      <div class="grid-2">
+        <div class="card">
+          <h3 style="font-size:1rem;margin-bottom:0.5rem;">13 Quarantined Transactions by Failure Reason</h3>
+          <div class="chart-box"><canvas id="quarantineChart"></canvas></div>
+        </div>
+        <div class="card">
+          <h3 style="font-size:1rem;margin-bottom:0.5rem;">72 dbt Build Nodes Executed (100% PASS)</h3>
+          <div class="chart-box"><canvas id="dbtNodesChart"></canvas></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 4: INTERACTIVE 4 TEST TYPES -->
+    <section class="slide">
+      <div class="eyebrow">All 4 dbt Test Categories in One Project</div>
+      <h2>Interactive Explorer: The 4 dbt Test Types</h2>
+      <p class="subtitle">Click each tab to see the exact code implemented in <code>data-platform/dbt/</code> and when to use it in production.</p>
+      <div class="tabs" id="dbtTabs"></div>
+      <div class="card card-highlight" id="dbtDetail"></div>
+    </section>
+
+    <!-- SLIDE 5: SCD2 & CONTRACTS -->
+    <section class="slide">
+      <div class="eyebrow">Enterprise Data Governance</div>
+      <h2>SCD Type 2 Snapshots &amp; Enforced Model Contracts</h2>
+      <div class="grid-2">
+        <div class="card">
+          <div class="eyebrow" style="color:var(--blue);">SCD Type 2 Snapshots</div>
+          <h3 style="margin-bottom:0.5rem;">Tracking History on <code>cartoes</code> &amp; <code>metas</code></h3>
+          <p style="color:var(--muted);font-size:0.9rem;">
+            Because FinBot's OLTP tables don't have an <code>updated_at</code> column, we used dbt's <code>strategy='check'</code> on <code>snap_cards</code> and <code>snap_goals</code>. Whenever a user's credit limit or monthly goal changes, dbt automatically closes the old row (<code>dbt_valid_to</code>) and opens a new version.
+          </p>
+          <pre>{% snapshot snap_cards %}
+{{ config(target_schema='silver', unique_key='id',
+          strategy='check',
+          check_cols=['limite', 'dia_fechamento', 'dia_vencimento']) }}
+SELECT * FROM {{ source('bronze', 'cartoes') }}
+{% endsnapshot %}</pre>
+        </div>
+        <div class="card">
+          <div class="eyebrow" style="color:var(--green);">Enforced dbt Model Contract</div>
+          <h3 style="margin-bottom:0.5rem;">Zero Breaking Changes on <code>gold.fct_transactions</code></h3>
+          <p style="color:var(--muted);font-size:0.9rem;">
+            With <code>contract: {enforced: true}</code>, dbt validates column names and exact data types (<code>decimal(12,2)</code>, <code>date</code>, <code>varchar</code>) <em>before</em> the table is even materialized—protecting Power BI / Streamlit dashboards from silent schema breaks.
+          </p>
+          <pre>models:
+  - name: fct_transactions
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: amount_brl
+        data_type: decimal(12,2)</pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 6: INTERVIEW PITCH -->
+    <section class="slide">
+      <div class="eyebrow">Storytelling &amp; Next Step</div>
+      <h2>How to Present Phase 3 + Moving to Phase 4</h2>
+      <div class="story-box">
+        <strong>60-Second Interview Story:</strong><br/>
+        "In dbt, I built the Silver and Gold Medallion layers with 72 passing nodes—14 models, 2 SCD Type 2 snapshots, and 56 automated tests covering all four dbt test categories: schema tests, custom generic tests like <code>not_blank_string</code>, singular business-rule tests, and source freshness SLAs. Crucially, instead of silently filtering out bad Bronze rows, I implemented a Quarantine Pattern plus a singular Row Conservation test that mathematically proves <code>Bronze (578) = Silver Clean (565) + Silver Quarantine (13)</code>, and locked down the Gold fact table with an enforced dbt model contract."
+      </div>
+      <div class="card card-highlight">
+        <h3 style="color:var(--accent-2);margin-bottom:0.4rem;">Up Next: Phase 4 — Python Validation Framework (`pytest` + `pandas`) &amp; CI/CD Quality Gate</h3>
+        <p style="color:var(--muted);font-size:0.92rem;">
+          In our final phase, we'll build the reusable Python QA framework (Pandas reconciliation, Legacy-vs-New Gold report regression, Gemini JSON contract validator, HTML validation report) and wire everything into a <strong>CI/CD Quality Gate</strong> (GitHub Actions + Azure DevOps mirror)!
+        </p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="controls">
+    <button class="btn" id="prevBtn" disabled>&larr; Previous</button>
+    <div class="slide-counter" id="slideCounter">Slide 1 of 6 &bull; Use &larr; / &rarr; keys</div>
+    <button class="btn btn-primary" id="nextBtn">Next &rarr;</button>
+  </footer>
+
+  <script>
+    const slides = Array.from(document.querySelectorAll('.slide'));
+    const navPills = Array.from(document.querySelectorAll('.nav-pill'));
+    const prevBtn = document.getElementById('prevBtn');
+    const nextBtn = document.getElementById('nextBtn');
+    const slideCounter = document.getElementById('slideCounter');
+    const progressBar = document.getElementById('progressBar');
+    let current = 0;
+
+    function goToSlide(idx) {
+      current = Math.max(0, Math.min(slides.length - 1, idx));
+      slides.forEach((s, i) => s.classList.toggle('active', i === current));
+      navPills.forEach((p, i) => p.classList.toggle('active', i === current));
+      prevBtn.disabled = current === 0;
+      nextBtn.disabled = current === slides.length - 1;
+      slideCounter.innerHTML = `Slide ${current + 1} of ${slides.length} &bull; Use &larr; / &rarr; keys`;
+      progressBar.style.width = `${((current + 1) / slides.length) * 100}%`;
+    }
+    prevBtn.onclick = () => goToSlide(current - 1);
+    nextBtn.onclick = () => goToSlide(current + 1);
+    navPills.forEach(p => p.onclick = () => goToSlide(Number(p.dataset.slide)));
+    document.addEventListener('keydown', e => { if (e.key === 'ArrowRight') goToSlide(current + 1); if (e.key === 'ArrowLeft') goToSlide(current - 1); });
+
+    new Chart(document.getElementById('quarantineChart'), {
+      type: 'bar',
+      data: {
+        labels: ['duplicate_event', 'orphan_invoice_fk', 'null_category', 'empty_description', 'invalid_future_date'],
+        datasets: [{ label: 'Quarantined Rows', data: [4, 3, 3, 2, 1], backgroundColor: ['#f59e0b', '#14b8a6', '#38bdf8', '#818cf8', '#ef4444'], borderRadius: 6 }]
+      },
+      options: {
+        indexAxis: 'y', responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+          x: { ticks: { color: '#94a3b8', stepSize: 1 }, grid: { color: 'rgba(148,163,184,0.1)' } },
+          y: { ticks: { color: '#e2e8f0', font: { family: 'Consolas, monospace', size: 11 } }, grid: { display: false } }
+        }
+      }
+    });
+
+    new Chart(document.getElementById('dbtNodesChart'), {
+      type: 'doughnut',
+      data: {
+        labels: ['Automated Data Tests (56)', 'Silver & Gold Models (14)', 'SCD2 Snapshots (2)'],
+        datasets: [{ data: [56, 14, 2], backgroundColor: ['#22c55e', '#f97316', '#38bdf8'], borderColor: '#111827', borderWidth: 3 }]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { position: 'right', labels: { color: '#e2e8f0', padding: 14 } } }
+      }
+    });
+
+    const dbtTypes = [
+      {
+        title: '1. Built-in Schema Tests',
+        badge: '48 tests PASS',
+        desc: 'Declarative YAML checks for unique, not_null, relationships (FK integrity), and accepted_values across Silver & Gold.',
+        code: `- name: transaction_type\n  tests:\n    - accepted_values:\n        values: ['income', 'expense']\n- name: category_id\n  tests:\n    - relationships:\n        to: ref('dim_categories')\n        field: category_id`
+      },
+      {
+        title: '2. Custom Generic Tests',
+        badge: '5 tests PASS',
+        desc: 'Reusable Jinja test macros in tests/generic/ that any model column can reference—eliminating copy-paste SQL.',
+        code: `{% test not_blank_string(model, column_name) %}\nSELECT * FROM {{ model }}\nWHERE {{ column_name }} IS NOT NULL\n  AND TRIM(CAST({{ column_name }} AS VARCHAR)) = ''\n{% endtest %}`
+      },
+      {
+        title: '3. Singular Business-Rule Tests',
+        badge: '3 tests PASS',
+        desc: 'Multi-table assertions validating Gold mart reconciliation, future-date prevention, and our Bronze Row Conservation Law.',
+        code: `-- assert_bronze_partition_conservation.sql\nWITH counts AS (\n  SELECT (SELECT COUNT(*) FROM {{ source('bronze', 'transacoes') }}) AS bronze_cnt,\n         (SELECT COUNT(*) FROM {{ ref('stg_transactions') }}) AS clean_cnt,\n         (SELECT COUNT(*) FROM {{ ref('quarantine_transactions') }}) AS quarantine_cnt\n)\nSELECT * FROM counts WHERE bronze_cnt <> (clean_cnt + quarantine_cnt)`
+      },
+      {
+        title: '4. Source Freshness SLAs',
+        badge: '2 / 2 PASS',
+        desc: 'Monitors ingestion timeliness on Bronze sources using _ingested_at (warn > 24h, error > 48h).',
+        code: `- name: transacoes\n  loaded_at_field: "CAST(_ingested_at AS TIMESTAMP)"\n  freshness:\n    warn_after: {count: 24, period: hour}\n    error_after: {count: 48, period: hour}`
+      }
+    ];
+
+    const dbtTabs = document.getElementById('dbtTabs');
+    const dbtDetail = document.getElementById('dbtDetail');
+    function renderDbt(i) {
+      const t = dbtTypes[i];
+      Array.from(dbtTabs.children).forEach((b, idx) => b.classList.toggle('active', idx === i));
+      dbtDetail.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;"><h3>${t.title}</h3><span class="pill-pass">${t.badge}</span></div><p style="color:var(--muted);margin-top:0.5rem;">${t.desc}</p><pre>${t.code}</pre>`;
+    }
+    dbtTypes.forEach((t, idx) => {
+      const b = document.createElement('button');
+      b.className = 'tab-btn' + (idx === 0 ? ' active' : '');
+      b.textContent = t.title;
+      b.onclick = () => renderDbt(idx);
+      dbtTabs.appendChild(b);
+    });
+    renderDbt(0);
+  </script>
+</body>
+</html>

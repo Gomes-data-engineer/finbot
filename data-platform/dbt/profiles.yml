@@ -1,0 +1,8 @@
+finbot_dq:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      path: '../warehouse_qa.duckdb'
+      schema: main
+      threads: 4
