@@ -1,0 +1,42 @@
+services:
+  # Isolated QA OLTP Database (mirrors the FinBot transactional Supabase DB)
+  oltp-qa:
+    image: postgres:15-alpine
+    container_name: finbot-oltp-qa
+    environment:
+      POSTGRES_USER: ${QA_OLTP_USER:-finbot_oltp}
+      POSTGRES_PASSWORD: ${QA_OLTP_PASSWORD:-finbot_oltp_qa}
+      POSTGRES_DB: ${QA_OLTP_DB:-finbot_oltp_qa}
+    ports:
+      - "5433:5432"
+    volumes:
+      - ../packages/database/schema_v2.sql:/docker-entrypoint-initdb.d/01_schema_v2.sql:ro
+      - oltp_qa_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${QA_OLTP_USER:-finbot_oltp} -d ${QA_OLTP_DB:-finbot_oltp_qa}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # Dedicated QA Analytics Warehouse (Bronze / Silver / Gold / Meta)
+  warehouse-qa:
+    image: postgres:15-alpine
+    container_name: finbot-warehouse-qa
+    environment:
+      POSTGRES_USER: ${QA_WH_USER:-finbot_wh}
+      POSTGRES_PASSWORD: ${QA_WH_PASSWORD:-finbot_wh_qa}
+      POSTGRES_DB: ${QA_WH_DB:-finbot_warehouse_qa}
+    ports:
+      - "5434:5432"
+    volumes:
+      - ./sql/init_warehouse.sql:/docker-entrypoint-initdb.d/01_init_warehouse.sql:ro
+      - warehouse_qa_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${QA_WH_USER:-finbot_wh} -d ${QA_WH_DB:-finbot_warehouse_qa}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  oltp_qa_data:
+  warehouse_qa_data:

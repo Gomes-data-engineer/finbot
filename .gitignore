@@ -29,3 +29,9 @@ yarn-error.log*
 .idea/
 .DS_Store
 Thumbs.db
+
+# Local QA Warehouse & generated seed outputs (reproducible via script)
+*.duckdb
+*.duckdb.wal
+data-platform/seed/output/
+data-platform/ingestion/last_run_*.json

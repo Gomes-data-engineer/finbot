@@ -1,0 +1,800 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FinBot Data Quality Lab — Phase 1: QA Test Environment &amp; Bronze Layer</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --surface: #111827;
+      --surface-2: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #818cf8;
+      --green: #22c55e;
+      --amber: #f59e0b;
+      --red: #ef4444;
+      --purple: #a855f7;
+      --teal: #14b8a6;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      overflow-x: hidden;
+    }
+
+    /* Top Navigation Bar */
+    .topbar {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      z-index: 100;
+      background: rgba(11, 17, 32, 0.92);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding: 0.75rem 2rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      font-weight: 700;
+      font-size: 0.95rem;
+      letter-spacing: 0.02em;
+    }
+    .badge {
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: #0b1120;
+      font-weight: 800;
+      font-size: 0.7rem;
+      padding: 0.2rem 0.55rem;
+      border-radius: 999px;
+      text-transform: uppercase;
+    }
+    .nav-pills {
+      display: flex;
+      gap: 0.4rem;
+      flex-wrap: wrap;
+    }
+    .nav-pill {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: 0.35rem 0.75rem;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .nav-pill:hover, .nav-pill.active {
+      background: var(--surface-2);
+      color: var(--text);
+      border-color: var(--accent);
+    }
+    .progress-bar {
+      position: fixed;
+      top: 56px; left: 0;
+      height: 3px;
+      background: linear-gradient(90deg, var(--accent), var(--green));
+      width: 16.6%;
+      transition: width 0.3s ease;
+      z-index: 101;
+    }
+
+    /* Slides Container */
+    main {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 5.5rem 1.5rem 5rem;
+    }
+    .slide {
+      display: none;
+      animation: fadeIn 0.35s ease;
+    }
+    .slide.active {
+      display: block;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Typography & Cards */
+    .eyebrow {
+      color: var(--accent);
+      font-size: 0.8rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      margin-bottom: 0.5rem;
+    }
+    h1 {
+      font-size: clamp(2rem, 4vw, 3rem);
+      line-height: 1.15;
+      margin-bottom: 1rem;
+      background: linear-gradient(135deg, #ffffff 30%, #93c5fd 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    h2 {
+      font-size: 1.75rem;
+      margin-bottom: 0.6rem;
+      color: #fff;
+    }
+    .subtitle {
+      color: var(--muted);
+      font-size: 1.08rem;
+      max-width: 780px;
+      margin-bottom: 2rem;
+    }
+
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1.25rem; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1.1rem; }
+    .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 1rem; }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 1.35rem;
+    }
+    .card-highlight {
+      background: linear-gradient(145deg, rgba(56, 189, 248, 0.08), rgba(129, 140, 248, 0.06));
+      border: 1px solid rgba(56, 189, 248, 0.35);
+    }
+    .kpi-value {
+      font-size: 2.1rem;
+      font-weight: 800;
+      color: var(--accent);
+      line-height: 1.1;
+    }
+    .kpi-label {
+      color: var(--muted);
+      font-size: 0.82rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-top: 0.35rem;
+    }
+
+    /* Story Callout */
+    .story-box {
+      border-left: 4px solid var(--amber);
+      background: rgba(245, 158, 11, 0.07);
+      padding: 1.15rem 1.35rem;
+      border-radius: 0 12px 12px 0;
+      margin: 1.5rem 0;
+    }
+    .story-box strong { color: var(--amber); }
+
+    /* Flowchart SVG */
+    .flow-wrap {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 1.25rem;
+      overflow-x: auto;
+      margin-bottom: 1.25rem;
+    }
+    svg.flowchart {
+      width: 100%;
+      min-width: 860px;
+      height: auto;
+      display: block;
+    }
+
+    /* Charts */
+    .chart-box {
+      position: relative;
+      height: 330px;
+      width: 100%;
+    }
+
+    /* Interactive Dimension Tabs */
+    .dim-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-bottom: 1.25rem;
+    }
+    .dim-btn {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: 0.55rem 1rem;
+      border-radius: 10px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.88rem;
+      transition: all 0.2s;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .dim-btn .count-tag {
+      background: rgba(255,255,255,0.08);
+      padding: 0.1rem 0.45rem;
+      border-radius: 999px;
+      font-size: 0.75rem;
+    }
+    .dim-btn.active, .dim-btn:hover {
+      border-color: var(--accent);
+      color: #fff;
+      background: var(--surface-2);
+    }
+
+    /* Code blocks */
+    pre {
+      background: #020617;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1rem 1.2rem;
+      overflow-x: auto;
+      font-family: 'Cascadia Code', Consolas, monospace;
+      font-size: 0.83rem;
+      color: #e2e8f0;
+      margin-top: 0.75rem;
+    }
+    code { color: #7dd3fc; font-family: 'Cascadia Code', Consolas, monospace; }
+
+    /* Table */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+      margin-top: 0.75rem;
+    }
+    th, td {
+      text-align: left;
+      padding: 0.65rem 0.8rem;
+      border-bottom: 1px solid var(--border);
+    }
+    th { color: var(--muted); font-weight: 600; text-transform: uppercase; font-size: 0.74rem; }
+    .pill-pass { background: rgba(34,197,94,0.15); color: var(--green); padding: 0.15rem 0.55rem; border-radius: 999px; font-weight: 700; font-size: 0.75rem; }
+    .pill-warn { background: rgba(245,158,11,0.15); color: var(--amber); padding: 0.15rem 0.55rem; border-radius: 999px; font-weight: 700; font-size: 0.75rem; }
+
+    /* Bottom Footer Controls */
+    .controls {
+      position: fixed;
+      bottom: 0; left: 0; right: 0;
+      background: rgba(11, 17, 32, 0.94);
+      backdrop-filter: blur(10px);
+      border-top: 1px solid var(--border);
+      padding: 0.75rem 2rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      z-index: 100;
+    }
+    .btn {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 0.5rem 1.15rem;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.86rem;
+      transition: all 0.2s;
+    }
+    .btn:hover:not(:disabled) { border-color: var(--accent); background: #26354d; }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: #0b1120;
+      border: none;
+    }
+    .btn:disabled { opacity: 0.35; cursor: not-allowed; }
+    .slide-counter { color: var(--muted); font-size: 0.85rem; }
+  </style>
+</head>
+<body>
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="badge">Phase 1</span>
+      <span>FinBot Data Quality Lab</span>
+    </div>
+    <nav class="nav-pills" id="navPills">
+      <button class="nav-pill active" data-slide="0">1. The Story</button>
+      <button class="nav-pill" data-slide="1">2. Architecture Flow</button>
+      <button class="nav-pill" data-slide="2">3. Live Telemetry Charts</button>
+      <button class="nav-pill" data-slide="3">4. 6 DQ Dimensions Lab</button>
+      <button class="nav-pill" data-slide="4">5. Privacy &amp; Bronze Rules</button>
+      <button class="nav-pill" data-slide="5">6. Interview Pitch &amp; Next</button>
+    </nav>
+  </header>
+  <div class="progress-bar" id="progressBar"></div>
+
+  <main>
+
+    <!-- SLIDE 1: STORY & WHY -->
+    <section class="slide active" data-index="0">
+      <div class="eyebrow">Step 1 Completed &bull; Foundation of Data Quality Engineering</div>
+      <h1>Building a Safe QA Test Lab from Scratch</h1>
+      <p class="subtitle">
+        Before writing a single SQL check or dbt test, a Data Quality Engineer solves the hardest day-one problem:
+        <strong>how do you test data pipelines reliably without touching real user data?</strong>
+      </p>
+
+      <div class="story-box">
+        <strong>The Storytelling Hook (Mom's Meals Alignment):</strong>
+        In the Mom's Meals Data Quality Engineer job description, the #1 priority is:
+        <em>"Nothing exists, so this person will need to set up the test environment from scratch."</em>
+        In Phase 1 of FinBot, we simulated that exact day-one scenario: separating OLTP from Analytics, generating deterministic masked test data, and intentionally injecting 23 real-world defects so we can <strong>prove</strong> our future tests actually catch bugs.
+      </div>
+
+      <div class="grid-4" style="margin-top: 1.5rem;">
+        <div class="card card-highlight">
+          <div class="kpi-value">12</div>
+          <div class="kpi-label">Bronze Tables Loaded</div>
+          <p style="color:var(--muted);font-size:0.82rem;margin-top:0.4rem;">11 OLTP tables + 1 semi-structured Gemini AI JSON table</p>
+        </div>
+        <div class="card card-highlight">
+          <div class="kpi-value">887</div>
+          <div class="kpi-label">Total Synthetic Rows</div>
+          <p style="color:var(--muted);font-size:0.82rem;margin-top:0.4rem;">Seed <code>42</code> &bull; 100% reproducible across local &amp; CI/CD</p>
+        </div>
+        <div class="card card-highlight">
+          <div class="kpi-value" style="color:var(--amber);">23</div>
+          <div class="kpi-label">Injected QA Defects</div>
+          <p style="color:var(--muted);font-size:0.82rem;margin-top:0.4rem;">Covering all 6 Data Quality dimensions</p>
+        </div>
+        <div class="card card-highlight">
+          <div class="kpi-value" style="color:var(--green);">100%</div>
+          <div class="kpi-label">PII Masked</div>
+          <p style="color:var(--muted);font-size:0.82rem;margin-top:0.4rem;">Zero real financial or personal data exposed</p>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:1.25rem;">
+        <h3 style="margin-bottom:0.5rem;font-size:1.05rem;">What Was Built in Phase 1</h3>
+        <div class="grid-3" style="margin-top:0.75rem;">
+          <div>
+            <strong style="color:var(--accent);">1. Isolated QA Infra</strong>
+            <p style="color:var(--muted);font-size:0.86rem;"><code>docker-compose.data.yml</code> defines separate OLTP (5433) and Warehouse (5434) Postgres containers, plus a zero-Docker DuckDB local mode for rapid iteration.</p>
+          </div>
+          <div>
+            <strong style="color:var(--amber);">2. Chaos Synthetic Generator</strong>
+            <p style="color:var(--muted);font-size:0.86rem;"><code>generate_synthetic_data.py</code> produces both a <code>clean</code> baseline (874 rows) and a <code>defects_injected</code> suite (887 rows) with a ground-truth <code>manifest.json</code>.</p>
+          </div>
+          <div>
+            <strong style="color:var(--green);">3. Watermark Bronze Loader</strong>
+            <p style="color:var(--muted);font-size:0.86rem;"><code>ingest_to_bronze.py</code> lands raw data untouched into <code>bronze.*</code> with audit columns and tracks watermarks in <code>meta.ingestion_state</code>.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 2: ARCHITECTURE FLUXOGRAM -->
+    <section class="slide" data-index="1">
+      <div class="eyebrow">Architecture &amp; Data Flow</div>
+      <h2>End-to-End Phase 1 Fluxogram</h2>
+      <p class="subtitle">
+        Notice the golden rule of Data Engineering &amp; QA: <strong>OLTP (App) and OLAP (Warehouse) are strictly separated</strong>, and the Bronze layer preserves raw data—including defects—for auditability.
+      </p>
+
+      <div class="flow-wrap">
+        <svg class="flowchart" viewBox="0 0 980 350" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M 0 0 L 10 5 L 0 10 z" fill="#38bdf8" />
+            </marker>
+            <marker id="arrow-muted" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M 0 0 L 10 5 L 0 10 z" fill="#64748b" />
+            </marker>
+          </defs>
+
+          <!-- Box 1: Generator -->
+          <rect x="20" y="45" width="200" height="145" rx="12" fill="#1e293b" stroke="#f59e0b" stroke-width="2"/>
+          <text x="120" y="72" text-anchor="middle" fill="#f59e0b" font-size="12" font-weight="700">1. SYNTHETIC GENERATOR</text>
+          <text x="120" y="96" text-anchor="middle" fill="#f8fafc" font-size="13" font-weight="600">Seed = 42 + Faker</text>
+          <text x="120" y="118" text-anchor="middle" fill="#94a3b8" font-size="11">PII Masked (SHA-256)</text>
+          <text x="120" y="138" text-anchor="middle" fill="#94a3b8" font-size="11">Clean: 874 rows</text>
+          <text x="120" y="158" text-anchor="middle" fill="#fbbf24" font-size="11">Chaos: 887 rows (+23 bugs)</text>
+          <text x="120" y="178" text-anchor="middle" fill="#64748b" font-size="10">manifest.json ground truth</text>
+
+          <!-- Arrow 1->2 -->
+          <line x1="220" y1="118" x2="275" y2="118" stroke="#38bdf8" stroke-width="2.5" marker-end="url(#arrow)"/>
+
+          <!-- Box 2: Ingestion -->
+          <rect x="280" y="45" width="210" height="145" rx="12" fill="#1e293b" stroke="#38bdf8" stroke-width="2"/>
+          <text x="385" y="72" text-anchor="middle" fill="#38bdf8" font-size="12" font-weight="700">2. BRONZE INGESTION</text>
+          <text x="385" y="96" text-anchor="middle" fill="#f8fafc" font-size="13" font-weight="600">ingest_to_bronze.py</text>
+          <text x="385" y="118" text-anchor="middle" fill="#94a3b8" font-size="11">Adds Audit Metadata:</text>
+          <text x="385" y="138" text-anchor="middle" fill="#7dd3fc" font-size="11">_ingested_at | _source</text>
+          <text x="385" y="156" text-anchor="middle" fill="#7dd3fc" font-size="11">_batch_id | _dataset_mode</text>
+          <text x="385" y="178" text-anchor="middle" fill="#22c55e" font-size="10">Dual Engine: DuckDB / Postgres</text>
+
+          <!-- Arrow 2->3 -->
+          <line x1="490" y1="118" x2="545" y2="118" stroke="#38bdf8" stroke-width="2.5" marker-end="url(#arrow)"/>
+
+          <!-- Box 3: Bronze Layer -->
+          <rect x="550" y="25" width="215" height="185" rx="12" fill="#1e293b" stroke="#a855f7" stroke-width="2"/>
+          <text x="657" y="52" text-anchor="middle" fill="#c084fc" font-size="12" font-weight="700">3. WAREHOUSE: BRONZE</text>
+          <text x="657" y="74" text-anchor="middle" fill="#f8fafc" font-size="12" font-weight="600">Immutable Raw Landing</text>
+          <rect x="568" y="88" width="180" height="44" rx="6" fill="#0f172a" stroke="#334155"/>
+          <text x="658" y="106" text-anchor="middle" fill="#e2e8f0" font-size="11">11 OLTP Tables (PT-BR)</text>
+          <text x="658" y="122" text-anchor="middle" fill="#94a3b8" font-size="10">transacoes, faturas, cartoes...</text>
+          <rect x="568" y="142" width="180" height="48" rx="6" fill="#0f172a" stroke="#334155"/>
+          <text x="658" y="160" text-anchor="middle" fill="#e2e8f0" font-size="11">raw_gemini_payloads</text>
+          <text x="658" y="176" text-anchor="middle" fill="#fbbf24" font-size="10">152 JSON payloads (3 drifted)</text>
+
+          <!-- Arrow 2 -> Meta -->
+          <line x1="385" y1="190" x2="385" y2="245" stroke="#38bdf8" stroke-width="2" stroke-dasharray="5,4" marker-end="url(#arrow)"/>
+
+          <!-- Box Meta -->
+          <rect x="260" y="250" width="250" height="78" rx="10" fill="#0f172a" stroke="#22c55e" stroke-width="1.8"/>
+          <text x="385" y="274" text-anchor="middle" fill="#22c55e" font-size="12" font-weight="700">META CONTROL TABLES</text>
+          <text x="385" y="294" text-anchor="middle" fill="#e2e8f0" font-size="11">meta.ingestion_state (watermarks)</text>
+          <text x="385" y="313" text-anchor="middle" fill="#94a3b8" font-size="11">meta.dq_test_results (ready for Phase 2+)</text>
+
+          <!-- Arrow 3 -> Next Phases -->
+          <line x1="765" y1="118" x2="815" y2="118" stroke="#64748b" stroke-width="2" stroke-dasharray="5,4" marker-end="url(#arrow-muted)"/>
+
+          <!-- Box 4: Upcoming Phases -->
+          <rect x="820" y="35" width="145" height="165" rx="12" fill="#0f172a" stroke="#475569" stroke-width="1.5" stroke-dasharray="6,4"/>
+          <text x="892" y="62" text-anchor="middle" fill="#94a3b8" font-size="11" font-weight="700">NEXT PHASES</text>
+          <text x="892" y="90" text-anchor="middle" fill="#cbd5e1" font-size="11">Phase 2: SQL Recon</text>
+          <text x="892" y="116" text-anchor="middle" fill="#cbd5e1" font-size="11">Phase 3: dbt Silver/Gold</text>
+          <text x="892" y="142" text-anchor="middle" fill="#cbd5e1" font-size="11">Phase 4: Pytest/CI</text>
+          <text x="892" y="168" text-anchor="middle" fill="#cbd5e1" font-size="11">Phase 5: PySpark</text>
+        </svg>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h3 style="font-size:1rem;color:var(--accent);margin-bottom:0.4rem;">Why Dual-Engine (DuckDB + Docker Postgres)?</h3>
+          <p style="color:var(--muted);font-size:0.9rem;">
+            In real QA teams, waiting 10 minutes for heavy cloud or container environments slows down development. By supporting <strong>local DuckDB</strong> for sub-second iteration and <strong>Docker Postgres</strong> for production-parity testing, our test harness is both fast and realistic.
+          </p>
+        </div>
+        <div class="card">
+          <h3 style="font-size:1rem;color:var(--green);margin-bottom:0.4rem;">Why Watermark Tracking Matters</h3>
+          <p style="color:var(--muted);font-size:0.9rem;">
+            Every ingestion run logs <code>last_watermark</code>, <code>last_batch_id</code>, and <code>rows_ingested</code> in <code>meta.ingestion_state</code>. When a stakeholder asks <em>"Why is Tuesday's data missing?"</em>, you check the control table first instead of guessing.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 3: LIVE TELEMETRY CHARTS -->
+    <section class="slide" data-index="2">
+      <div class="eyebrow">Verified Execution Results &bull; Batch batch_20261129_174450_669591</div>
+      <h2>Real Pipeline Telemetry &amp; Defect Distribution</h2>
+      <p class="subtitle">
+        These charts are rendered from the actual Phase 1 execution (`manifest.json` and `last_run_defects_injected.json`). Every number below was produced and verified in <code>warehouse_qa.duckdb</code>.
+      </p>
+
+      <div class="grid-2">
+        <div class="card">
+          <h3 style="font-size:1rem;margin-bottom:0.25rem;">Rows Ingested per Bronze Table (Total: 887)</h3>
+          <p style="color:var(--muted);font-size:0.82rem;margin-bottom:0.75rem;">Fact-heavy distribution dominated by transactions and Gemini AI payloads.</p>
+          <div class="chart-box">
+            <canvas id="tableRowsChart"></canvas>
+          </div>
+        </div>
+        <div class="card">
+          <h3 style="font-size:1rem;margin-bottom:0.25rem;">23 Injected Defects by DQ Dimension</h3>
+          <p style="color:var(--muted);font-size:0.82rem;margin-bottom:0.75rem;">Balanced negative-test coverage across all 6 enterprise DQ dimensions.</p>
+          <div class="chart-box">
+            <canvas id="defectsChart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:1.25rem;">
+        <h3 style="font-size:1rem;margin-bottom:0.5rem;">Control Table Snapshot: <code>meta.ingestion_state</code></h3>
+        <table>
+          <thead>
+            <tr>
+              <th>Bronze Table</th>
+              <th>Source System</th>
+              <th>Rows Loaded</th>
+              <th>Watermark Recorded</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td><code>bronze.transacoes</code></td><td>finbot_oltp_qa</td><td>578</td><td>2026-11-29T12:00:00+00:00</td><td><span class="pill-pass">SUCCESS</span></td></tr>
+            <tr><td><code>bronze.raw_gemini_payloads</code></td><td>finbot_telegram_gemini</td><td>152</td><td>2026-11-29T12:00:00+00:00</td><td><span class="pill-pass">SUCCESS</span></td></tr>
+            <tr><td><code>bronze.faturas</code></td><td>finbot_oltp_qa</td><td>60</td><td>2026-11-29T17:44:50+00:00</td><td><span class="pill-pass">SUCCESS</span></td></tr>
+            <tr><td><code>bronze.contas</code></td><td>finbot_oltp_qa</td><td>20</td><td>2026-11-29T17:44:50+00:00</td><td><span class="pill-pass">SUCCESS</span></td></tr>
+            <tr><td><code>bronze.usuarios / cartoes / parcelamentos / metas / dividas / insights_ia / notificacoes</code></td><td>finbot_oltp_qa</td><td>10 each (70)</td><td>2026-05-12 &ndash; 2026-11-29</td><td><span class="pill-pass">SUCCESS</span></td></tr>
+            <tr><td><code>bronze.categorias</code></td><td>finbot_oltp_qa</td><td>7</td><td>2026-11-29T17:44:50+00:00</td><td><span class="pill-pass">SUCCESS</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- SLIDE 4: INTERACTIVE 6 DQ DIMENSIONS LAB -->
+    <section class="slide" data-index="3">
+      <div class="eyebrow">Hands-On QA Learning &bull; Chaos Engineering for Data</div>
+      <h2>Interactive Explorer: The 6 Data Quality Dimensions</h2>
+      <p class="subtitle">
+        Click any dimension below to inspect the <strong>exact defect we injected</strong>, why it happens in real production pipelines, and how we will catch it in Phases 2 &amp; 3.
+      </p>
+
+      <div class="dim-tabs" id="dimTabs"></div>
+
+      <div class="card card-highlight" id="dimDetail"></div>
+    </section>
+
+    <!-- SLIDE 5: PRIVACY & BRONZE RULES -->
+    <section class="slide" data-index="4">
+      <div class="eyebrow">Governance &amp; Compliance Mindset</div>
+      <h2>Two Senior QA Principles Applied in Phase 1</h2>
+      <p class="subtitle">
+        Tools change from company to company, but these two architectural principles immediately signal seniority in any Data Quality interview—especially in regulated industries like healthcare (Mom's Meals / HIPAA) or finance.
+      </p>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="eyebrow" style="color:var(--green);">Principle 1 &bull; Privacy by Design</div>
+          <h3 style="margin-bottom:0.6rem;">Zero Production PII in QA</h3>
+          <p style="color:var(--muted);font-size:0.92rem;margin-bottom:0.85rem;">
+            FinBot's real Supabase database holds personal financial data. Instead of copying prod into QA, our generator masks every sensitive attribute deterministically:
+          </p>
+          <table>
+            <thead><tr><th>Column</th><th>Raw / Real</th><th>Masked QA Output</th></tr></thead>
+            <tbody>
+              <tr><td><code>nome</code></td><td>Real Name</td><td><code>QA_Demo_User_01</code></td></tr>
+              <tr><td><code>email</code></td><td>user@domain.com</td><td><code>user_a9f4c12e@masked.qa</code></td></tr>
+              <tr><td><code>id_telegram</code></td><td>100000137</td><td><code>SHA-256 9-hex int</code></td></tr>
+            </tbody>
+          </table>
+          <p style="color:var(--green);font-size:0.84rem;margin-top:0.85rem;">
+            <strong>Interview connection:</strong> Mirrors Mom's Meals' HIPAA/CMS requirement to never expose PHI in dev/test environments.
+          </p>
+        </div>
+
+        <div class="card">
+          <div class="eyebrow" style="color:var(--purple);">Principle 2 &bull; Immutable Bronze</div>
+          <h3 style="margin-bottom:0.6rem;">Why Bronze Accepts Bad Data</h3>
+          <p style="color:var(--muted);font-size:0.92rem;margin-bottom:0.85rem;">
+            Notice that all <strong>23 defects landed inside <code>bronze.*</code></strong> without crashing the ingestion job. Why?
+          </p>
+          <ul style="color:var(--muted);font-size:0.9rem;padding-left:1.2rem;display:grid;gap:0.55rem;">
+            <li><strong>Auditability:</strong> If ingestion silently drops bad rows, you lose evidence for Root Cause Analysis (RCA).</li>
+            <li><strong>Reprocessability:</strong> When a bug is fixed in Silver/Gold logic, you can replay from Bronze without re-querying the OLTP app.</li>
+            <li><strong>Quarantine Pattern:</strong> Bad rows are flagged and quarantined between <em>Bronze &rarr; Silver</em>, never silently swallowed.</li>
+          </ul>
+          <pre>-- Every Bronze row carries forensic metadata:
+SELECT id, descricao, valor, _source, _batch_id, _ingested_at
+FROM bronze.transacoes
+WHERE id_categoria IS NULL;</pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 6: INTERVIEW PITCH & NEXT -->
+    <section class="slide" data-index="5">
+      <div class="eyebrow">Practice &amp; Next Step</div>
+      <h2>How to Present This in an Interview + Phase 2 Preview</h2>
+      <p class="subtitle">
+        You can practice explaining Phase 1 out loud using the 60-second framework below, and re-run the pipeline yourself anytime.
+      </p>
+
+      <div class="story-box">
+        <strong>60-Second Interview Story (STAR / Problem-Solution):</strong><br/>
+        "When setting up a QA environment from scratch on my FinBot analytics project, I refused to test against production financial data. I built an isolated dual-engine test warehouse (Docker Postgres + local DuckDB) with a seeded synthetic generator that masks PII and includes a controlled fault-injection flag. It injects 23 known defects across all 6 data quality dimensions—including duplicate webhook events, installment sum mismatches, orphan foreign keys, and LLM JSON schema drift—into an immutable Bronze layer tracked by watermark metadata. That gave me a reproducible ground-truth lab to prove every SQL reconciliation and dbt test actually catches failures."
+      </div>
+
+      <div class="grid-2" style="margin-top:1.25rem;">
+        <div class="card">
+          <h3 style="font-size:1rem;color:var(--accent);margin-bottom:0.4rem;">Commands to Practice Locally</h3>
+          <pre># 1. Generate clean baseline (874 rows)
+.\data-platform\.venv\Scripts\python data-platform\seed\generate_synthetic_data.py --seed 42
+
+# 2. Generate chaos dataset (+23 defects)
+.\data-platform\.venv\Scripts\python data-platform\seed\generate_synthetic_data.py --seed 42 --inject-defects
+
+# 3. Load Bronze (DuckDB local or Postgres Docker)
+.\data-platform\.venv\Scripts\python data-platform\ingestion\ingest_to_bronze.py --mode defects_injected --engine duckdb</pre>
+        </div>
+
+        <div class="card card-highlight">
+          <h3 style="font-size:1rem;color:var(--green);margin-bottom:0.5rem;">Up Next: Phase 2 — QA Docs &amp; SQL Reconciliation</h3>
+          <p style="color:var(--muted);font-size:0.9rem;margin-bottom:0.75rem;">
+            Now that 23 known bugs are sitting in <code>bronze.*</code>, in Phase 2 we will:
+          </p>
+          <ul style="color:var(--text);font-size:0.88rem;padding-left:1.2rem;display:grid;gap:0.45rem;">
+            <li>Create the formal <strong>Test Plan</strong>, <strong>Source-to-Target Mapping (STTM)</strong>, and <strong>Defect/RCA Template</strong>.</li>
+            <li>Write complex <strong>SQL Reconciliation queries</strong> (window functions, <code>EXCEPT</code> / <code>FULL OUTER JOIN</code>, aggregate checks) to catch all 23 defects.</li>
+            <li>Log every SQL check result into <code>meta.dq_test_results</code> and present Phase 2 in a new HTML deck!</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="controls">
+    <button class="btn" id="prevBtn" disabled>&larr; Previous</button>
+    <div class="slide-counter" id="slideCounter">Slide 1 of 6 &bull; Use &larr; / &rarr; keys</div>
+    <button class="btn btn-primary" id="nextBtn">Next &rarr;</button>
+  </footer>
+
+  <script>
+    // --- Slide Navigation ---
+    const slides = Array.from(document.querySelectorAll('.slide'));
+    const navPills = Array.from(document.querySelectorAll('.nav-pill'));
+    const prevBtn = document.getElementById('prevBtn');
+    const nextBtn = document.getElementById('nextBtn');
+    const slideCounter = document.getElementById('slideCounter');
+    const progressBar = document.getElementById('progressBar');
+    let current = 0;
+
+    function goToSlide(idx) {
+      current = Math.max(0, Math.min(slides.length - 1, idx));
+      slides.forEach((s, i) => s.classList.toggle('active', i === current));
+      navPills.forEach((p, i) => p.classList.toggle('active', i === current));
+      prevBtn.disabled = current === 0;
+      nextBtn.disabled = current === slides.length - 1;
+      slideCounter.innerHTML = `Slide ${current + 1} of ${slides.length} &bull; Use &larr; / &rarr; keys`;
+      progressBar.style.width = `${((current + 1) / slides.length) * 100}%`;
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    prevBtn.addEventListener('click', () => goToSlide(current - 1));
+    nextBtn.addEventListener('click', () => goToSlide(current + 1));
+    navPills.forEach(p => p.addEventListener('click', () => goToSlide(Number(p.dataset.slide))));
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight') goToSlide(current + 1);
+      if (e.key === 'ArrowLeft') goToSlide(current - 1);
+    });
+
+    // --- Charts (Real verified Phase 1 telemetry) ---
+    new Chart(document.getElementById('tableRowsChart'), {
+      type: 'bar',
+      data: {
+        labels: ['transacoes', 'raw_gemini_payloads', 'faturas', 'contas', 'usuarios', 'cartoes', 'parcelamentos', 'metas', 'dividas', 'insights_ia', 'notificacoes', 'categorias'],
+        datasets: [{
+          label: 'Rows Loaded',
+          data: [578, 152, 60, 20, 10, 10, 10, 10, 10, 10, 10, 7],
+          backgroundColor: [
+            '#38bdf8', '#a855f7', '#818cf8', '#14b8a6',
+            '#475569', '#475569', '#475569', '#475569',
+            '#475569', '#475569', '#475569', '#334155'
+          ],
+          borderRadius: 6
+        }]
+      },
+      options: {
+        indexAxis: 'y',
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+          x: { ticks: { color: '#94a3b8' }, grid: { color: 'rgba(148,163,184,0.1)' } },
+          y: { ticks: { color: '#e2e8f0', font: { family: 'Consolas, monospace', size: 11 } }, grid: { display: false } }
+        }
+      }
+    });
+
+    new Chart(document.getElementById('defectsChart'), {
+      type: 'doughnut',
+      data: {
+        labels: ['Completeness (5)', 'Validity (5)', 'Uniqueness (4)', 'Accuracy (4)', 'Consistency (3)', 'Timeliness (2)'],
+        datasets: [{
+          data: [5, 5, 4, 4, 3, 2],
+          backgroundColor: ['#38bdf8', '#a855f7', '#f59e0b', '#ef4444', '#14b8a6', '#22c55e'],
+          borderColor: '#111827',
+          borderWidth: 3
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { position: 'right', labels: { color: '#e2e8f0', padding: 14, font: { size: 12 } } }
+        }
+      }
+    });
+
+    // --- Interactive 6 DQ Dimensions Explorer ---
+    const dimensions = [
+      {
+        key: 'uniqueness',
+        title: 'Uniqueness',
+        count: 4,
+        color: '#f59e0b',
+        what: '2 exact primary-key duplicates + 2 natural-key duplicates (different UUID, identical user/amount/description/timestamp) in bronze.transacoes.',
+        why: 'Happens constantly in production when webhooks (Telegram, Stripe, MuleSoft) retry a delivery after a network timeout.',
+        how: 'Phase 2 SQL: ROW_NUMBER() OVER (PARTITION BY id_usuario, descricao, valor, data_competencia, data_registro) > 1. Phase 3 dbt: unique test + deduplication in Silver.'
+      },
+      {
+        key: 'completeness',
+        title: 'Completeness',
+        count: 5,
+        color: '#38bdf8',
+        what: '3 transactions with NULL id_categoria + 2 transactions with empty string ("") descricao in bronze.transacoes.',
+        why: 'Occurs when upstream forms skip validation or an AI/API parser fails to classify an optional field.',
+        how: 'Phase 2 SQL: WHERE id_categoria IS NULL OR TRIM(descricao) = \'\'. Phase 3 dbt: not_null + custom generic not_blank_string test.'
+      },
+      {
+        key: 'accuracy',
+        title: 'Accuracy',
+        count: 4,
+        color: '#ef4444',
+        what: '2 parcelamentos where valor_total is inflated by +150.00 vs. the sum of child installments, and 2 faturas inflated by +99.90 vs. linked credit transactions.',
+        why: 'Classic financial/healthcare reporting bug: parent summary tables drift from line-item facts after partial edits or rounding errors.',
+        how: 'Phase 2 SQL: Aggregate reconciliation comparing parent.valor_total vs. ABS(SUM(child.valor)). Phase 3 dbt: singular business-rule tests.'
+      },
+      {
+        key: 'consistency',
+        title: 'Consistency',
+        count: 3,
+        color: '#14b8a6',
+        what: '3 credit transactions pointing to a non-existent id_fatura (00000000-0000-0000-0000-000000000999) in bronze.transacoes.',
+        why: 'Happens in distributed systems or SFTP/API loads when child records arrive before parent dimension records (late-arriving dimensions).',
+        how: 'Phase 2 SQL: LEFT JOIN anti-join check (WHERE f.id IS NULL). Phase 3 dbt: relationships schema test.'
+      },
+      {
+        key: 'validity',
+        title: 'Validity & Schema Drift',
+        count: 5,
+        color: '#a855f7',
+        what: '1 negative credit card limit (-2500.00), 1 unrealistic future date (2035-01-15), and 3 Gemini AI JSON payloads where "valor" drifted to string "amount": "R$ 89,90".',
+        why: 'External APIs, LLMs, and partner SFTP files silently change column names or formats—breaking downstream BI dashboards.',
+        how: 'Phase 2 SQL + Phase 4 Python: JSON schema contract validator (catches key renames & type drift) + dbt accepted_range / contract enforcement.'
+      },
+      {
+        key: 'timeliness',
+        title: 'Timeliness',
+        count: 2,
+        color: '#22c55e',
+        what: '2 late-arriving transactions registered 45 days after their data_competencia.',
+        why: 'Delayed bank settlements or late partner batches cause historical monthly reports to silently shift after month-end close.',
+        how: 'Phase 2 SQL: Lag check (data_registro - data_competencia > 15 days). Phase 3 dbt: source freshness SLA checks.'
+      }
+    ];
+
+    const dimTabs = document.getElementById('dimTabs');
+    const dimDetail = document.getElementById('dimDetail');
+
+    function renderDim(index) {
+      const d = dimensions[index];
+      Array.from(dimTabs.children).forEach((btn, i) => btn.classList.toggle('active', i === index));
+      dimDetail.innerHTML = `
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.5rem;margin-bottom:1rem;">
+          <h3 style="font-size:1.35rem;color:${d.color};">${d.title}</h3>
+          <span class="pill-warn">${d.count} Injected Defects in Bronze</span>
+        </div>
+        <div class="grid-3">
+          <div class="card" style="background:rgba(15,23,42,0.7);">
+            <div class="eyebrow" style="color:${d.color};">What We Injected</div>
+            <p style="font-size:0.9rem;color:var(--text);">${d.what}</p>
+          </div>
+          <div class="card" style="background:rgba(15,23,42,0.7);">
+            <div class="eyebrow" style="color:var(--amber);">Why It Happens in Prod</div>
+            <p style="font-size:0.9rem;color:var(--muted);">${d.why}</p>
+          </div>
+          <div class="card" style="background:rgba(15,23,42,0.7);">
+            <div class="eyebrow" style="color:var(--green);">How We Will Catch It</div>
+            <p style="font-size:0.9rem;color:var(--text);">${d.how}</p>
+          </div>
+        </div>
+      `;
+    }
+
+    dimensions.forEach((d, idx) => {
+      const btn = document.createElement('button');
+      btn.className = 'dim-btn' + (idx === 0 ? ' active' : '');
+      btn.innerHTML = `<span style="width:10px;height:10px;border-radius:50%;background:${d.color};display:inline-block;"></span> ${d.title} <span class="count-tag">${d.count}</span>`;
+      btn.addEventListener('click', () => renderDim(idx));
+      dimTabs.appendChild(btn);
+    });
+    renderDim(0);
+  </script>
+</body>
+</html>
