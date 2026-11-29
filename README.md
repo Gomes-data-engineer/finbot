@@ -1,105 +1,108 @@
-# 🤖 FinBot — Assistente Financeiro Compartilhado e Inteligente
+# FinBot — Personal Finance App & Medallion Data Quality Engineering Platform
 
-O **FinBot** é uma aplicação de finanças pessoais e compartilhadas com o objetivo de oferecer extrema praticidade de uso. O usuário envia uma mensagem de texto ou áudio no Telegram, o sistema interpreta o gasto/receita/parcela usando a Inteligência Artificial do **Gemini 1.5 Flash**, salva em um banco de dados relacional **Supabase (PostgreSQL)** e exibe tudo em um **Dashboard Streamlit** dinâmico e responsivo.
+> **Personal Portfolio Project** combining a transactional personal-finance application (Telegram + Gemini AI + PostgreSQL/Supabase + FastAPI/Streamlit/Next.js) with an end-to-end **Medallion Analytics & Data Quality Engineering Platform** (`Bronze → Silver → Gold`, `dbt Core`, `SQL Reconciliation`, `pytest/Pandas`, `Playwright E2E`, `PySpark/Parquet`, and `CI/CD Quality Gates`).
 
-Toda a arquitetura é baseada em tecnologias open-source e com camadas gratuitas (Zero Cost).
+> **Privacy Note:** Zero real personal or financial data is stored in this repository. All analytics and QA pipelines run against **deterministic, PII-masked synthetic data** (`seed=42`).
 
 ---
 
-## 🚀 Como Funciona o Fluxo?
+## Architecture Overview
+
 ```mermaid
-graph TD
-    A[Usuário: Envia Texto/Áudio no Telegram] --> B(Telegram Bot API)
-    B --> C[Módulo bot.py: Baixa áudio se houver]
-    C --> D[Gemini 1.5 Flash: Transcreve e Interpreta em JSON]
-    D --> E[Módulo database.py: Insere dados e calcula parcelas]
-    E --> F[(Banco PostgreSQL no Supabase)]
-    F --> G[Dashboard Streamlit app.py]
+flowchart LR
+    A["Synthetic OLTP &amp; Gemini AI<br/>(Seed 42 + PII Masking + Chaos Mode)"] --> B["Bronze Ingestion<br/>(Watermarks + Audit Metadata)"]
+    B --> C["BRONZE Layer<br/>(Immutable Raw + JSON Payloads)"]
+    C --> D["SQL Reconciliation Suite<br/>(9 Queries / 6 DQ Dimensions)"]
+    C --> E["SILVER Layer (dbt)<br/>(Deduplicated + SCD2 + Quarantine)"]
+    E --> F["GOLD Layer (dbt)<br/>(Enforced Contract + Marts + DQ Scorecard)"]
+    F --> G["Python / Pandas / pytest<br/>(Legacy-vs-Gold &amp; YAML Contract)"]
+    F --> H["Playwright E2E<br/>(UI KPIs vs. Gold SQL)"]
+    F --> I["Parquet Lakehouse<br/>(PySpark / Databricks Validator)"]
+    G --> J["CI/CD Release Gate<br/>(GitHub Actions + Azure DevOps)"]
 ```
 
 ---
 
-## 🛠️ Requisitos de Configuração
+## Verified Data Quality Metrics
 
-### 1. Configurando o Bot no Telegram
-1. No Telegram, procure pelo bot oficial `@BotFather`.
-2. Envie o comando `/newbot` e siga as instruções para dar um nome e um nome de usuário (username) ao seu bot.
-3. Copie o **Token de Acesso HTTP API** (ex: `123456789:ABCdefGhIJKlmNoPQRsTUVwxyZ`). Esse token será a sua variável `TELEGRAM_TOKEN`.
-
-### 2. Configurando o Banco de Dados no Supabase
-1. Crie uma conta gratuita em [Supabase.com](https://supabase.com/).
-2. Crie um novo projeto.
-3. Após criar o projeto, vá em **SQL Editor** no painel lateral esquerdo, clique em "New Query", cole o conteúdo do arquivo [schema.sql](schema.sql) e clique em **Run**. Isso criará as tabelas `usuarios`, `categorias`, `transacoes` e `dividas` com as devidas restrições e índices.
-4. Vá em **Project Settings** > **API** e copie os seguintes campos:
-   - **Project URL** (ex: `https://xxxx.supabase.co`) -> `SUPABASE_URL`
-   - **API Key** (chave `anon` ou `service_role`) -> `SUPABASE_KEY`
-
-### 3. Configurando a API do Gemini
-1. Vá até o [Google AI Studio](https://aistudio.google.com/).
-2. Clique em **Get API Key** e crie uma nova chave de API gratuita.
-3. Copie o token gerado. Esse token será a sua variável `GEMINI_API_KEY`.
+| Layer / Suite | Tooling | Verified Result |
+|---|---|---|
+| **Synthetic Chaos Lab** | `Faker` + deterministic seed (`42`) | `874` clean rows / `887` chaos rows (**23 controlled defects** across all 6 DQ dimensions, 100% PII-masked) |
+| **SQL Reconciliation** | 9 complex SQL queries (window functions, anti-joins, aggregates, JSON drift) | **23/23 recall (100%)** on chaos dataset, **0 false positives** on clean baseline |
+| **Medallion + dbt Tests** | `dbt Core` (14 models, 2 SCD2 snapshots, 56 tests, enforced contract, freshness SLAs) | **72/72 `dbt build` PASS**, **2/2 freshness PASS**, **Row Conservation Law** (`578 Bronze = 565 Silver + 13 Quarantine`) |
+| **Python QA Framework** | `pytest` + `pandas` + YAML Data Contract | **8/8 `pytest` PASS**, `0.00 BRL` variance on Legacy-vs-Gold cashflow reconciliation |
+| **E2E UI-to-Gold QA** | `Playwright` (headless Chromium/Edge) | **1/1 PASS** — scrapes rendered BI KPIs and reconciles against live `gold.*` SQL |
+| **Lakehouse Export** | Parquet (`bronze/`, `silver/`, `gold/`) + PySpark validator | **14 Parquet tables** exported + Databricks-ready `exceptAll` PySpark validation script |
+| **CI/CD Quality Gates** | GitHub Actions + Azure DevOps YAML mirror | Blocks merges automatically on critical dbt/pytest failures |
 
 ---
 
-## 📁 Estrutura de Arquivos do Projeto
-- [requirements.txt](requirements.txt): Todas as dependências necessárias de Python.
-- [config.py](config.py): Módulo que carrega e valida o arquivo `.env`.
-- [schema.sql](schema.sql): Script SQL para estrutura do banco de dados relacional.
-- [database.py](database.py): Funções de inserção, busca de transações simples/parceladas, dívidas e consultas consolidadas.
-- [bot.py](bot.py): Lógica do bot de Telegram integrado à inteligência artificial multimodal (Gemini).
-- [app.py](app.py): Interface do Dashboard Analítico construído com Streamlit.
+## Repository Structure
+
+```text
+finbot/
+├── .github/workflows/data-quality-ci.yml    # Automated GitHub Actions CI Quality Gate
+├── data-platform/                           # Medallion Data Engineering & QA Platform
+│   ├── docker-compose.data.yml              # Isolated QA OLTP (5433) + Warehouse (5434) Postgres
+│   ├── seed/generate_synthetic_data.py      # Deterministic generator (clean + --inject-defects + PII mask)
+│   ├── ingestion/ingest_to_bronze.py        # Dual-engine (DuckDB / Postgres) watermark Bronze loader
+│   ├── dbt/                                 # dbt Medallion project (Silver, Gold, Quarantine, SCD2, 56 tests)
+│   ├── qa/
+│   │   ├── docs/                            # Test Plan, STTM, RCA Template, Gemini YAML Data Contract
+│   │   ├── sql_reconciliation/              # 9 SQL reconciliation queries + runner
+│   │   ├── python_framework/                # Reusable Pandas/YAML validators + pytest regression suite
+│   │   ├── playwright_e2e/                  # Gold BI Dashboard + Playwright UI-to-Gold E2E test
+│   │   └── pyspark_validation/              # Parquet lakehouse exporter + Databricks PySpark validator
+│   ├── ci/azure-pipelines.yml               # Enterprise Azure DevOps CI/CD mirror template
+│   └── presentations/                       # 5 interactive HTML phase walkthrough decks (charts + flowcharts)
+├── apps/                                    # Telegram Bot + Next.js Web UI
+├── services/                                # FastAPI Gateway + Celery Workers
+└── packages/database/schema_v2.sql          # Relational OLTP schema
+```
 
 ---
 
-## 💻 Executando a Aplicação Localmente
+## Interactive Phase Walkthroughs (HTML Decks)
 
-### Passo 1: Clone o Repositório e Prepare o Ambiente
-Abra o terminal na pasta raiz do projeto e crie um ambiente virtual do Python:
-```bash
-python -m venv venv
-# Ative o ambiente virtual:
-# No Windows (PowerShell):
-.\venv\Scripts\Activate.ps1
-# No Linux/Mac:
-source venv/bin/activate
-```
+Open any of these self-contained HTML decks in a browser to explore the flowcharts, live telemetry charts, and engineering decisions for each phase:
 
-### Passo 2: Instale as Dependências
-Execute a instalação das bibliotecas requeridas:
-```bash
-pip install -r requirements.txt
-```
-
-### Passo 3: Configure as Variáveis de Ambiente
-Crie um arquivo chamado `.env` na raiz do seu projeto e preencha-o com as credenciais obtidas nos passos anteriores:
-```env
-TELEGRAM_TOKEN=seu_telegram_token_aqui
-SUPABASE_URL=https://sua_url_do_supabase.supabase.co
-SUPABASE_KEY=sua_chave_de_api_anon_do_supabase
-GEMINI_API_KEY=sua_chave_de_api_do_gemini_aqui
-```
-
-### Passo 4: Executar o Bot de Telegram
-Em uma janela de terminal com o ambiente virtual ativado, rode:
-```bash
-python bot.py
-```
-O console exibirá que o bot foi iniciado com sucesso. Vá até o seu bot no Telegram e envie o comando `/start`. Experimente mandar mensagens de voz ou texto!
-
-### Passo 5: Executar o Dashboard Streamlit
-Em uma segunda janela de terminal com o ambiente virtual ativado, rode:
-```bash
-streamlit run app.py
-```
-O Streamlit abrirá uma nova guia no seu navegador (normalmente em `http://localhost:8501`) exibindo o dashboard analítico financeiro!
-
-> **Dica de Teste:** O dashboard possui um **Modo Simulado** na barra lateral. Caso queira testar a interface imediatamente sem cadastrar chaves no `.env` ou sem transações no banco, você pode marcar a opção "Visualizar dados simulados (Test Drive)" para visualizar a interface completamente populada de despesas, receitas, gráficos de cashflow e parcelamentos.
+1. `data-platform/presentations/phase1_qa_environment_and_bronze.html` — QA Lab, Synthetic Chaos & Bronze Layer
+2. `data-platform/presentations/phase2_qa_governance_and_sql_reconciliation.html` — Governance Docs & 100% SQL Reconciliation
+3. `data-platform/presentations/phase3_dbt_medallion_and_automated_tests.html` — dbt Medallion, Quarantine Pattern & 72/72 Build
+4. `data-platform/presentations/phase4_python_framework_and_cicd_gate.html` — Python/Pandas/pytest Framework & CI/CD Gates
+5. `data-platform/presentations/phase5_pyspark_playwright_and_showcase.html` — PySpark Lakehouse & Playwright E2E UI-to-Gold QA
 
 ---
 
-## 📈 Recursos e Regras de Negócio Implementados
-- **Transações Simples:** Registra despesas (valores negativos) e receitas (valores positivos).
-- **Cartão de Crédito e Parcelamentos:** Compras identificadas como parceladas geram registros divididos de forma igualitária e distribuídos ao longo das datas de competência dos meses futuros de forma automática.
-- **Controle de Dívidas:** Permite gerenciar valores que deve a terceiros, controle de pagamentos parciais e status de quitação.
-- **Metas de Categorias:** Se o gasto acumulado de uma categoria ultrapassar a meta mensal estipulada em `categorias.meta_mensal`, o dashboard emite um alerta visual na tela.
-- **Multi-usuário:** O sistema reconhece cada participante pelo ID único do Telegram, permitindo filtrar o dashboard por usuário individual ou analisar o total acumulado do grupo.
+## Quickstart: Run the Full Data Quality Pipeline Locally
+
+```bash
+# 1. Create virtual environment & install dependencies
+python -m venv data-platform/.venv
+# Windows PowerShell: .\data-platform\.venv\Scripts\Activate.ps1
+# Linux/Mac:          source data-platform/.venv/bin/activate
+pip install -r data-platform/requirements.txt
+
+# 2. Generate synthetic datasets (clean baseline + 23-defect chaos suite)
+python data-platform/seed/generate_synthetic_data.py --seed 42
+python data-platform/seed/generate_synthetic_data.py --seed 42 --inject-defects
+
+# 3. Load Bronze layer & run 9-query SQL reconciliation
+python data-platform/ingestion/ingest_to_bronze.py --mode defects_injected --engine duckdb
+python data-platform/qa/sql_reconciliation/run_sql_reconciliation.py --label defects_injected
+
+# 4. Run dbt Source Freshness & full Medallion build (72 nodes)
+cd data-platform/dbt
+dbt source freshness --profiles-dir .
+dbt build --profiles-dir .
+cd ../..
+
+# 5. Run Python/Pandas regression suite + Playwright E2E UI-to-Gold test
+pytest data-platform/qa/python_framework/test_data_quality_suite.py -v
+pytest data-platform/qa/playwright_e2e/test_gold_dashboard_ui.py -v
+
+# 6. Export Medallion Parquet lakehouse (for PySpark / Databricks validation)
+python data-platform/qa/pyspark_validation/export_lakehouse_parquet.py
+```
+
+*(Optional Docker mode: start isolated OLTP + Warehouse Postgres containers via `docker compose -f data-platform/docker-compose.data.yml up -d` and pass `--engine postgres` to `ingest_to_bronze.py`.)*

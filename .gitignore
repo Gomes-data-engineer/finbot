@@ -39,3 +39,5 @@ data-platform/qa/sql_reconciliation/last_recon_*.json
 data-platform/dbt/target/
 data-platform/dbt/logs/
 data-platform/dbt/dbt_packages/
+data-platform/lakehouse/
+data-platform/qa/playwright_e2e/gold_dashboard.html
