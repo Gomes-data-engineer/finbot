@@ -1,0 +1,3 @@
+# GitHub language stats: count the dbt SQL, ignore the HTML slide decks
+*.sql linguist-detectable
+data-platform/presentations/** linguist-documentation
