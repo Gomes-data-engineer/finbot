@@ -1,8 +1,21 @@
 finbot_dq:
   target: dev
   outputs:
+    # Default: a local DuckDB file. Zero setup, used by CI and the quickstart.
     dev:
       type: duckdb
       path: '../warehouse_qa.duckdb'
       schema: main
+      threads: 4
+
+    # Same models on Postgres (docker-compose.data.yml warehouse, or the CI service container).
+    # Run with: dbt build --profiles-dir . --target postgres
+    postgres:
+      type: postgres
+      host: "{{ env_var('QA_WH_HOST', 'localhost') }}"
+      port: "{{ env_var('QA_WH_PORT', '5434') | as_number }}"
+      user: "{{ env_var('QA_WH_USER', 'finbot_wh') }}"
+      password: "{{ env_var('QA_WH_PASSWORD', 'finbot_wh_qa') }}"
+      dbname: "{{ env_var('QA_WH_DB', 'finbot_warehouse_qa') }}"
+      schema: public
       threads: 4

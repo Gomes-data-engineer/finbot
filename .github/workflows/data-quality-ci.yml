@@ -1,4 +1,4 @@
-name: FinBot Data Quality CI Gate
+name: FinBot Data Platform CI
 
 on:
   push:
@@ -10,8 +10,11 @@ on:
     branches: [ main ]
 
 jobs:
-  data-quality-gate:
-    name: Build & Validate Medallion Data Platform
+  # ---------------------------------------------------------------------------------
+  # Job 1: the full pipeline on DuckDB, simulating two daily runs (incremental).
+  # ---------------------------------------------------------------------------------
+  duckdb-pipeline:
+    name: Pipeline + quality gate (DuckDB, 2-day incremental run)
     runs-on: ubuntu-latest
 
     steps:
@@ -22,35 +25,41 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+          cache: pip
+          cache-dependency-path: data-platform/requirements.txt
 
-      - name: Install Data Platform & QA dependencies
+      - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
           pip install -r data-platform/requirements.txt
 
-      - name: Generate deterministic synthetic datasets (Clean + Chaos)
+      - name: Generate deterministic synthetic datasets (clean + planted defects)
         run: |
           python data-platform/seed/generate_synthetic_data.py --seed 42
           python data-platform/seed/generate_synthetic_data.py --seed 42 --inject-defects
 
-      - name: Ingest Chaos dataset to Bronze & verify SQL reconciliation catches defects
+      - name: "Day 1: load the source as of 2026-09-30 and build everything from scratch"
         run: |
-          python data-platform/ingestion/ingest_to_bronze.py --mode defects_injected --engine duckdb
-          python data-platform/qa/sql_reconciliation/run_sql_reconciliation.py --label defects_injected
+          python data-platform/ingestion/ingest_to_bronze.py --strategy full --source-as-of 2026-09-30T23:59:59
+          cd data-platform/dbt && dbt build --profiles-dir . --full-refresh
 
-      - name: Run dbt source freshness & dbt build (Silver + Gold + Snapshots + 56 Tests)
+      - name: "Day 2: incremental load into Bronze"
+        run: python data-platform/ingestion/ingest_to_bronze.py
+
+      - name: SQL reconciliation on Bronze must find all 23 planted defects
+        run: python data-platform/qa/sql_reconciliation/run_sql_reconciliation.py --label defects_injected
+
+      - name: "Day 2: incremental dbt build (fct_transactions only processes new rows)"
         working-directory: data-platform/dbt
         run: |
           dbt source freshness --profiles-dir .
           dbt build --profiles-dir .
 
-      - name: Run Python QA Regression & Reconciliation Suite (pytest)
-        run: |
-          pytest data-platform/qa/python_framework/test_data_quality_suite.py -v
+      - name: pytest (regression, data contract, incremental-ingestion properties)
+        run: pytest data-platform/qa/python_framework -v
 
-      - name: Run Playwright UI-to-Gold test (uses the runner's preinstalled Chrome)
-        run: |
-          pytest data-platform/qa/playwright_e2e/test_gold_dashboard_ui.py -v
+      - name: Playwright UI-to-Gold test (uses the runner's preinstalled Chrome)
+        run: pytest data-platform/qa/playwright_e2e/test_gold_dashboard_ui.py -v
 
       - name: Set up Java 17 (required by PySpark)
         uses: actions/setup-java@v4
@@ -63,3 +72,107 @@ jobs:
           pip install "pyspark==3.5.3"
           python data-platform/qa/pyspark_validation/export_lakehouse_parquet.py
           python data-platform/qa/pyspark_validation/validate_lakehouse_pyspark.py
+
+  # ---------------------------------------------------------------------------------
+  # Job 2: the same ingestion + dbt project on a real Postgres server.
+  # Proves the models are not tied to one engine.
+  # ---------------------------------------------------------------------------------
+  postgres-pipeline:
+    name: Same pipeline on Postgres 15
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:15-alpine
+        env:
+          POSTGRES_USER: finbot_wh
+          POSTGRES_PASSWORD: finbot_wh_ci
+          POSTGRES_DB: finbot_warehouse_ci
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U finbot_wh -d finbot_warehouse_ci"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+
+    env:
+      QA_WH_DSN: postgresql://finbot_wh:finbot_wh_ci@localhost:5432/finbot_warehouse_ci
+      QA_WH_HOST: localhost
+      QA_WH_PORT: '5432'
+      QA_WH_USER: finbot_wh
+      QA_WH_PASSWORD: finbot_wh_ci
+      QA_WH_DB: finbot_warehouse_ci
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: data-platform/requirements.txt
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r data-platform/requirements.txt
+
+      - name: Generate synthetic data (planted defects)
+        run: python data-platform/seed/generate_synthetic_data.py --seed 42 --inject-defects
+
+      - name: "Day 1 + Day 2 ingestion into Postgres Bronze"
+        run: |
+          python data-platform/ingestion/ingest_to_bronze.py --engine postgres --strategy full --source-as-of 2026-09-30T23:59:59
+          python data-platform/ingestion/ingest_to_bronze.py --engine postgres
+
+      - name: dbt build on Postgres (models, snapshots, tests)
+        working-directory: data-platform/dbt
+        run: |
+          dbt source freshness --profiles-dir . --target postgres
+          dbt build --profiles-dir . --target postgres
+
+  # ---------------------------------------------------------------------------------
+  # Job 3: publish dbt docs (model catalog + lineage graph) to GitHub Pages.
+  # Only after the quality gate passes, and only for pushes to main.
+  # ---------------------------------------------------------------------------------
+  dbt-docs:
+    name: Publish dbt docs to GitHub Pages
+    needs: [duckdb-pipeline, postgres-pipeline]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: data-platform/requirements.txt
+
+      - name: Install dependencies
+        run: pip install -r data-platform/requirements.txt
+
+      - name: Build the warehouse (the docs catalog reads real table metadata)
+        run: |
+          python data-platform/seed/generate_synthetic_data.py --seed 42 --inject-defects
+          python data-platform/ingestion/ingest_to_bronze.py --strategy full
+          python data-platform/qa/sql_reconciliation/run_sql_reconciliation.py --label defects_injected
+          cd data-platform/dbt && dbt build --profiles-dir .
+
+      - name: Generate a single-file static docs site
+        working-directory: data-platform/dbt
+        run: |
+          dbt docs generate --profiles-dir . --static
+          mkdir -p ../../_site && cp target/static_index.html ../../_site/index.html
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - id: deploy
+        uses: actions/deploy-pages@v4

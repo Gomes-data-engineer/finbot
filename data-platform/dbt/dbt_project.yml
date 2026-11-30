@@ -25,5 +25,9 @@ models:
       +materialized: table
 
 vars:
+  # First day of the generated calendar (dim_date).
+  calendar_start_date: '2026-01-01'
   # Latest plausible competence date. Future installments are valid, anything beyond this is quarantined.
   future_date_cutoff: '2027-12-31'
+  # Incremental models re-read this many days before their newest row (late-arriving data).
+  incremental_lookback_days: 3

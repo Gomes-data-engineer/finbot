@@ -67,6 +67,10 @@ models:
       - name: source_batch_id
         data_type: varchar
         tests: [not_null]
+      - name: ingested_at
+        data_type: timestamp
+        description: "When the row landed in Bronze. Drives the incremental filter."
+        tests: [not_null]
 
   - name: mart_monthly_cashflow
     columns:
@@ -78,3 +82,35 @@ models:
         tests: [non_negative_or_null]
       - name: total_expense_brl
         tests: [non_negative_or_null]
+
+  - name: dim_date
+    description: "Calendar dimension, one row per day, generated in SQL."
+    columns:
+      - name: date_day
+        tests: [unique, not_null]
+      - name: month_start
+        tests: [not_null]
+
+  - name: fct_installments
+    description: "One row per installment payment of a split purchase."
+    columns:
+      - name: transaction_id
+        tests: [unique, not_null]
+      - name: installment_plan_id
+        tests: [not_null]
+      - name: installment_amount_brl
+        tests: [not_null, non_negative_or_null]
+
+  - name: mart_budget_vs_actual
+    description: "Monthly spending limit vs. actual spend per user, category and month."
+    columns:
+      - name: user_id
+        tests: [not_null]
+      - name: month_start
+        tests: [not_null]
+      - name: actual_spend_brl
+        tests: [not_null, non_negative_or_null]
+      - name: budget_status
+        tests:
+          - accepted_values:
+              values: ['over_limit', 'near_limit', 'within_limit']
