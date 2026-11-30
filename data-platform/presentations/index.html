@@ -871,14 +871,20 @@ EXP(SUM(LN(1 + ipca_pct / 100.0)) OVER (ORDER BY month_start)) AS price_index</c
             <li>CI job 4 runs the whole DAG for real and checks what it did, not just that it went green.</li>
           </ul>
           <i>Lessons:</i> check which major version is current before following an old plan (Airflow 3, not 2). And the same word can change meaning between versions: "the run for 29 Nov" means a different time window in Airflow 2 and 3.</li>
-        <li class="todo"><b>Step 5: Portfolio update</b></li>
+        <li><b>Step 5: Portfolio update</b> <span class="chip done">done</span>
+          <ul>
+            <li>Portfolio card (EN + PT) rewritten: "finance app + analytics data platform", verified numbers only, link to the dbt docs.</li>
+            <li>Lineage diagram now shows app + Banco Central → Bronze → Silver → Gold → dashboards.</li>
+            <li>GitHub repo description and topics updated (dbt, airflow, analytics-engineering, …).</li>
+          </ul>
+          <i>Lesson:</i> every number on the card is one CI reproduces on every push. If a number can't be reproduced, it doesn't go on the card.</li>
       </ul>
     </section>
 
     <!-- ============ ROADMAP ============ -->
     <section id="roadmap">
       <div class="eyebrow">Roadmap</div>
-      <h2 class="ch">What's next, and what you'll learn from it</h2>
+      <h2 class="ch">What was planned, what's done, what's optional</h2>
       <div class="tbl-wrap"><table>
         <thead><tr><th>Next piece</th><th>Concept you'll learn</th><th>Status</th></tr></thead>
         <tbody>
@@ -888,7 +894,8 @@ EXP(SUM(LN(1 + ipca_pct / 100.0)) OVER (ORDER BY month_start)) AS price_index</c
           <tr><td>Published <code>dbt docs</code></td><td>Lineage graphs, documentation as code</td><td><span class="chip done">done (step 3)</span></td></tr>
           <tr><td>Airflow DAG</td><td>Orchestration, retries, catchup/backfill, alerting</td><td><span class="chip done">done (step 4)</span></td></tr>
           <tr><td>Banco Central IPCA</td><td>API ingestion, enrichment, real vs. nominal values</td><td><span class="chip done">done (step 4)</span></td></tr>
-          <tr><td>Portfolio update (EN + PT)</td><td>Presenting technical work to recruiters</td><td><span class="chip todo">next (step 5)</span></td></tr>
+          <tr><td>Portfolio update (EN + PT)</td><td>Presenting technical work to recruiters</td><td><span class="chip done">done (step 5)</span></td></tr>
+          <tr><td><i>Optional:</i> Databricks (plan phase 3)</td><td>Same dbt models on <code>dbt-databricks</code> at synthetic scale, or keep Databricks for the separate lakehouse project</td><td><span class="chip todo">decide later</span></td></tr>
         </tbody>
       </table></div>
     </section>
