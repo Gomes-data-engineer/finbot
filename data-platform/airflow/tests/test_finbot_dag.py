@@ -27,7 +27,7 @@ import finbot_alerts  # noqa: E402
 
 @pytest.fixture(scope="module")
 def dag():
-    bag = DagBag(dag_folder=str(DAGS_DIR), include_examples=False)
+    bag = DagBag(dag_folder=str(DAGS_DIR))  # examples are off via AIRFLOW__CORE__LOAD_EXAMPLES
     assert bag.import_errors == {}, f"DAG import errors: {bag.import_errors}"
     return bag.get_dag("finbot_daily")
 
