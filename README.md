@@ -14,6 +14,10 @@ Apps store data in a shape that's good for *writing* (one row per action, normal
 2. **Layered modelling (Medallion).** Bronze keeps raw copies, Silver cleans and types them, Gold holds business-ready facts, dimensions and marts.
 3. **Data quality as code.** Bad records are quarantined instead of silently dropped, and every layer is tested; CI blocks a merge when a critical test fails.
 4. **History of changing data.** Card limits and goals change over time; dbt snapshots (SCD Type 2) keep every version.
+5. **Incremental by default.** Event tables load by watermark and the main fact table updates incrementally, with tests proving the incremental result equals a full rebuild.
+6. **Engine-portable.** The same ingestion code and dbt project run on DuckDB and on Postgres; CI builds both.
+
+📚 **dbt docs (models, columns, tests, lineage graph):** https://gomes-data-engineer.github.io/finbot/
 
 ---
 
@@ -21,10 +25,11 @@ Apps store data in a shape that's good for *writing* (one row per action, normal
 
 ```mermaid
 flowchart LR
-    A["Synthetic app data<br/>(OLTP tables + Gemini JSON)"] --> B["Python ingestion<br/>(audit columns, batch id)"]
+    A["Synthetic app data<br/>(OLTP tables + Gemini JSON)"] --> B["Python ingestion<br/>(watermark incremental + snapshots)"]
     B --> C["BRONZE<br/>raw, immutable"]
-    C --> E["SILVER (dbt)<br/>typed, deduplicated,<br/>SCD2 snapshots"]
-    C --> Q["Quarantine (dbt)<br/>rejected rows + reason"]
+    C --> V["Validation (dbt)<br/>one verdict per row"]
+    V --> E["SILVER (dbt)<br/>typed, deduplicated,<br/>SCD2 snapshots"]
+    V --> Q["Quarantine (dbt)<br/>rejected rows + reason"]
     E --> F["GOLD (dbt)<br/>facts, dimensions, marts<br/>(enforced contract)"]
     F --> BI["Dashboard / BI"]
     C -. checked by .-> R["SQL reconciliation<br/>(9 queries)"]
@@ -34,9 +39,9 @@ flowchart LR
 
 | Layer | What it holds | Example |
 |---|---|---|
-| **Bronze** | Exact copy of the source + `_ingested_at`, `_source`, `_batch_id` | `bronze.transacoes`, `bronze.raw_gemini_payloads` (JSON) |
+| **Bronze** | Exact copy of the source, all columns as text, + `_ingested_at`, `_source`, `_batch_id` | `bronze.transacoes`, `bronze.raw_gemini_payloads` (JSON) |
 | **Silver** | Typed, deduplicated, English column names, invalid rows split out | `stg_transactions`, `quarantine_transactions`, `snap_cards` |
-| **Gold** | Star schema + marts for BI, with a dbt model contract | `fct_transactions`, `dim_cards`, `mart_monthly_cashflow` |
+| **Gold** | Star schema + marts for BI, with a dbt model contract | `fct_transactions` (incremental), `fct_installments`, `dim_date`, `mart_budget_vs_actual` |
 
 Source tables are named in Portuguese (the app's language); from Silver onward everything is in English. The mapping is in [`SOURCE_TO_TARGET_MAPPING.md`](data-platform/qa/docs/SOURCE_TO_TARGET_MAPPING.md).
 
@@ -50,8 +55,9 @@ Every number below is reproduced by CI on each push.
 |---|---|---|
 | Synthetic data | Faker, fixed seed | 874 clean rows; 887 rows in the "defects" variant with **23 planted defects** across 6 quality dimensions |
 | SQL reconciliation | 9 SQL queries (window functions, anti-joins, JSON checks) | Finds **23/23** planted defects, **0** false positives on clean data |
-| dbt | 14 models, 2 snapshots, 56 tests, source freshness | **72/72 `dbt build` pass**; row conservation `578 Bronze = 565 Silver + 13 Quarantine` |
-| Python tests | pytest + pandas + YAML data contract | **8/8 pass**; legacy SQL vs Gold cashflow differs by **0.00 BRL** |
+| dbt | 19 models, 2 snapshots, 73 tests, source freshness | **94/94 `dbt build` pass on DuckDB _and_ Postgres 15**; row conservation `578 Bronze = 565 Silver + 13 Quarantine` |
+| Incremental loading | Watermark ingestion + incremental `fct_transactions` | Day 1 loads 400 transactions, day 2 adds 178, a rerun adds **0**; 2 incremental loads == 1 full load (tested) |
+| Python tests | pytest + pandas + YAML data contract | **11/11 pass** (regression, contract, incremental properties); legacy SQL vs Gold cashflow differs by **0.00 BRL** |
 | UI test | Playwright | Reads KPIs from the rendered dashboard and matches them to Gold SQL |
 | Spark | Parquet export + PySpark validator | Runs in CI on **local Spark**. Not run on a Databricks cluster; the code is portable but that is untested |
 
@@ -85,15 +91,17 @@ pip install -r data-platform/requirements.txt
 python data-platform/seed/generate_synthetic_data.py --seed 42
 python data-platform/seed/generate_synthetic_data.py --seed 42 --inject-defects
 
-# 2. Load Bronze and run the SQL reconciliation suite
-python data-platform/ingestion/ingest_to_bronze.py --mode defects_injected --engine duckdb
-python data-platform/qa/sql_reconciliation/run_sql_reconciliation.py --label defects_injected
+# 2. Day 1: load the source as it was on 30 Sep, build everything
+python data-platform/ingestion/ingest_to_bronze.py --strategy full --source-as-of 2026-09-30T23:59:59
+cd data-platform/dbt && dbt build --profiles-dir . --full-refresh && cd ../..
 
-# 3. Build Silver + Gold and run every dbt test
+# 3. Day 2: incremental load, SQL reconciliation, incremental dbt build
+python data-platform/ingestion/ingest_to_bronze.py
+python data-platform/qa/sql_reconciliation/run_sql_reconciliation.py --label defects_injected
 cd data-platform/dbt && dbt source freshness --profiles-dir . && dbt build --profiles-dir . && cd ../..
 
 # 4. Python and UI tests
-pytest data-platform/qa/python_framework/test_data_quality_suite.py -v
+pytest data-platform/qa/python_framework -v
 pytest data-platform/qa/playwright_e2e/test_gold_dashboard_ui.py -v
 
 # 5. Optional: Parquet export + PySpark validation (needs Java 17)
@@ -101,17 +109,19 @@ python data-platform/qa/pyspark_validation/export_lakehouse_parquet.py
 python data-platform/qa/pyspark_validation/validate_lakehouse_pyspark.py
 ```
 
-Ingestion currently does a **full refresh** of Bronze on each run (it records the latest timestamp per table in `meta.ingestion_state`, but does not yet use it to load only new rows).
+**Postgres instead of DuckDB:** `docker compose -f data-platform/docker-compose.data.yml up -d warehouse-qa`, then add `--engine postgres` to the ingestion commands and `--target postgres` to the dbt commands.
+
+**Known limitation:** the app's tables have no `updated_at` column, so incremental ingestion picks up *new* transactions but not *edits* or *deletes* to old ones. Mutable tables (cards, goals) are reloaded in full each run and their history is kept by dbt snapshots. Real CDC would need `updated_at` in the app or a log-based tool.
 
 ---
 
 ## Roadmap
 
 - [x] Medallion warehouse in dbt with tests, snapshots and quarantine
-- [x] CI gate (dbt, pytest, PySpark)
-- [ ] Incremental loading (watermark-based ingestion + incremental `fct_transactions`)
-- [ ] More Gold models: installments fact, date dimension, budget vs. actual
-- [ ] Postgres as a second dbt target, tested in CI
-- [ ] Published `dbt docs` (GitHub Pages)
+- [x] CI gate (dbt, pytest, Playwright, PySpark)
+- [x] Incremental loading (watermark-based ingestion + incremental `fct_transactions`)
+- [x] More Gold models: installments fact, date dimension, budget vs. actual
+- [x] Postgres as a second dbt target, tested in CI
+- [x] Published `dbt docs` (GitHub Pages)
 - [ ] Airflow DAG: daily schedule, retries, backfill, Telegram failure alert
 - [ ] Enrichment with Banco Central public data (IPCA inflation) → inflation-adjusted spending

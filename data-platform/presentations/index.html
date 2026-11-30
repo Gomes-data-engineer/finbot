@@ -67,7 +67,12 @@
   .concept > header { padding: 0.9rem 1.1rem; border-bottom: 1px solid var(--border); font-weight: 700; display: flex; gap: 0.6rem; align-items: baseline; flex-wrap: wrap; }
   .concept > header small { font-weight: 400; color: var(--muted); }
   .concept dl { margin: 0; display: grid; grid-template-columns: 130px 1fr; }
-  .concept dt, .concept dd { padding: 0.7rem 1.1rem; margin: 0; border-bottom: 1px solid var(--border); }
+  .concept dt, .concept dd { padding: 0.7rem 1.1rem; margin: 0; border-bottom: 1px solid var(--border); min-width: 0; overflow-wrap: anywhere; }
+  p code, li code, dd code, .callout code { overflow-wrap: anywhere; }
+  .tbl-wrap table { min-width: 560px; }
+  .flow.vertical { flex-direction: column; }
+  .flow.vertical .node { flex: none; }
+  .flow.vertical .arrow { transform: rotate(90deg); padding: 0.1rem 0; text-align: center; }
   .concept dt { font-weight: 600; color: var(--muted); font-size: 0.9rem; background: var(--surface-2); }
   .concept dl > :nth-last-child(-n+2) { border-bottom: none; }
   .concept dd ul { margin: 0; padding-left: 1.1rem; }
@@ -162,6 +167,13 @@
       <a href="#scd2">Snapshots (SCD Type 2)</a>
       <a href="#test-layers">Where each test lives</a>
       <a href="#ci">CI quality gate</a>
+      <h2>Step 3: Incremental &amp; modelling</h2>
+      <a href="#incremental-ingestion">Incremental loading (watermarks)</a>
+      <a href="#incremental-dbt">Incremental dbt models</a>
+      <a href="#one-place-rules">One place for rules</a>
+      <a href="#grain">Grain, star schema &amp; spines</a>
+      <a href="#cross-db">One project, two databases</a>
+      <a href="#dbt-docs">dbt docs &amp; lineage</a>
       <h2>Journal</h2>
       <a href="#changelog">What changed, step by step</a>
       <a href="#roadmap">Roadmap</a>
@@ -186,7 +198,7 @@
       <div class="flow" aria-label="Pipeline from app to dashboard">
         <div class="node done"><b>App data</b><span>Telegram + Gemini → Postgres. Here: synthetic copy.</span></div>
         <div class="arrow">→</div>
-        <div class="node done"><b>Ingestion</b><span>Python copies tables into Bronze</span></div>
+        <div class="node done"><b>Ingestion</b><span>Python copies new rows into Bronze (incremental)</span></div>
         <div class="arrow">→</div>
         <div class="node done"><b>Bronze</b><span>raw, untouched</span></div>
         <div class="arrow">→</div>
@@ -201,7 +213,7 @@
         <div class="arrow">+</div>
         <div class="node todo"><b>Banco Central API</b><span>inflation data, a second source</span></div>
         <div class="arrow">+</div>
-        <div class="node todo"><b>Incremental loads</b><span>copy only what changed</span></div>
+        <div class="node todo"><b>Alerts</b><span>Telegram message when a run fails</span></div>
       </div>
       <div class="legend-row"><span><i></i>built</span><span><i class="todo"></i>coming next</span></div>
       <div class="callout"><strong>One sentence to remember</strong>The app's database is optimized for <em>writing</em> one transaction at a time; the warehouse is optimized for <em>reading</em> millions of rows to answer questions. Everything else in this guide follows from that difference.</div>
@@ -312,7 +324,7 @@ SELECT user_id, competence_month,
 FROM {{ ref('fct_transactions') }}      -- ref() = "build fct_transactions first"
 GROUP BY user_id, competence_month</code></pre>
       <div class="chart" data-chart="tests">
-        <h4>The 56 dbt tests, by type</h4>
+        <h4>The 73 dbt tests, by type</h4>
         <p class="sub">Generic tests are one line of YAML each; singular tests are custom SQL files in <code>tests/</code></p>
         <div class="bars"></div>
         <details><summary>Show as table</summary><div class="tbl"></div></details>
@@ -322,7 +334,7 @@ GROUP BY user_id, competence_month</code></pre>
         <dl>
           <dt>What</dt><dd>A tool that turns a folder of SQL <code>SELECT</code> files into tables in your warehouse, in the right order, with tests and documentation.</dd>
           <dt>Why</dt><dd><ul><li>SQL lives in Git with code review, instead of in a BI tool.</li><li><code>ref()</code> builds a dependency graph, so you never run scripts in the wrong order.</li><li>Tests sit next to models: a test is one line of YAML.</li></ul></dd>
-          <dt>How here</dt><dd><code>dbt build</code> runs 14 models, 2 snapshots and 56 tests (72 steps). Gold models have an <b>enforced contract</b>: if a column's name or type changes, the build fails before anything downstream breaks.</dd>
+          <dt>How here</dt><dd><code>dbt build</code> runs 19 models, 2 snapshots and 73 tests (94 steps). Gold models have an <b>enforced contract</b>: if a column's name or type changes, the build fails before anything downstream breaks.</dd>
           <dt>When to use</dt><dd>Any SQL-based warehouse transformation: Postgres, DuckDB, Snowflake, BigQuery, Databricks.</dd>
           <dt>When not</dt><dd>dbt only transforms data that's already in the warehouse. It doesn't extract from APIs or schedule itself. That's what ingestion scripts and Airflow are for.</dd>
         </dl>
@@ -400,9 +412,9 @@ SELECT ... WHERE mart_total &lt;&gt; fact_total</code></pre>
       <div class="flow">
         <div class="node done"><b>SQL reconciliation</b><span>on Bronze: "are the defects there?" 9 queries</span></div>
         <div class="arrow">→</div>
-        <div class="node done"><b>dbt tests</b><span>on Silver/Gold: rules per column &amp; table. 56 tests</span></div>
+        <div class="node done"><b>dbt tests</b><span>on Silver/Gold: rules per column &amp; table. 73 tests</span></div>
         <div class="arrow">→</div>
-        <div class="node done"><b>pytest + pandas</b><span>old SQL vs. new Gold: same numbers? 8 tests</span></div>
+        <div class="node done"><b>pytest + pandas</b><span>old SQL vs. new Gold, data contract, incremental properties. 11 tests</span></div>
         <div class="arrow">→</div>
         <div class="node done"><b>Playwright</b><span>the dashboard shows what Gold says? 1 test</span></div>
         <div class="arrow">→</div>
@@ -426,18 +438,25 @@ SELECT ... WHERE mart_total &lt;&gt; fact_total</code></pre>
       <div class="eyebrow">Chapter 10 · <span class="chip done">built</span></div>
       <h2 class="ch">The CI quality gate</h2>
       <p>On every push to <code>main</code>, GitHub Actions rebuilds everything from scratch on a clean machine. If any critical step fails, the run turns red and a pull request can't be merged.</p>
+      <p>Since step 3 the workflow has <b>three jobs</b>. Jobs 1 and 2 run in parallel; job 3 only runs if both pass.</p>
+      <h3>Job 1: DuckDB, simulating two days</h3>
       <div class="flow">
-        <div class="node done"><b>1. Generate</b><span>synthetic data, seed 42</span></div>
+        <div class="node done"><b>Generate</b><span>synthetic data, seed 42</span></div>
         <div class="arrow">→</div>
-        <div class="node done"><b>2. Ingest</b><span>Bronze + SQL checks</span></div>
+        <div class="node done"><b>Day 1</b><span>load up to 30 Sep, full dbt build</span></div>
         <div class="arrow">→</div>
-        <div class="node done"><b>3. dbt</b><span>freshness + build (72)</span></div>
+        <div class="node done"><b>Day 2</b><span>incremental load, SQL checks, incremental dbt build (94)</span></div>
         <div class="arrow">→</div>
-        <div class="node done"><b>4. pytest</b><span>regression (8)</span></div>
+        <div class="node done"><b>pytest</b><span>regression + incremental properties (11)</span></div>
         <div class="arrow">→</div>
-        <div class="node done"><b>5. Playwright</b><span>UI vs Gold <span class="chip new">step 1</span></span></div>
+        <div class="node done"><b>Playwright</b><span>UI vs Gold (1)</span></div>
         <div class="arrow">→</div>
-        <div class="node done"><b>6. PySpark</b><span>Java 17 + Spark <span class="chip new">step 1</span></span></div>
+        <div class="node done"><b>PySpark</b><span>Java 17 + local Spark</span></div>
+      </div>
+      <div class="flow">
+        <div class="node done"><b>Job 2: Postgres</b><span>same ingestion + dbt build on a real Postgres 15 server <span class="chip new">step 3</span></span></div>
+        <div class="arrow">→</div>
+        <div class="node done"><b>Job 3: dbt docs</b><span>after jobs 1 + 2 pass: publish the docs site to GitHub Pages <span class="chip new">step 3</span></span></div>
       </div>
       <div class="concept">
         <header>CI (continuous integration) for data</header>
@@ -450,6 +469,221 @@ SELECT ... WHERE mart_total &lt;&gt; fact_total</code></pre>
         </dl>
       </div>
       <div class="callout good"><strong>Lesson from step 1</strong>Before step 1, the README claimed Playwright and PySpark results that CI never ran. A claim only counts if a machine reproduces it. Now both run on every push.</div>
+    </section>
+
+    <!-- ============ INCREMENTAL INGESTION ============ -->
+    <section id="incremental-ingestion">
+      <div class="eyebrow">Chapter 11 · <span class="chip new">step 3</span></div>
+      <h2 class="ch">Incremental loading with a watermark</h2>
+      <p>Before step 3, every run copied <em>every</em> row again. That's fine for 578 rows and hopeless for 500 million. Incremental loading copies only what's new since the last run. The "last run" marker is the <b>watermark</b>: the newest timestamp already loaded, saved in <code>meta.ingestion_state</code>.</p>
+      <div class="flow">
+        <div class="node done"><b>1. Read watermark</b><span>"last time I got rows up to 27 Sep 17:19"</span></div>
+        <div class="arrow">→</div>
+        <div class="node done"><b>2. Select new rows</b><span><code>data_registro &gt;= watermark</code></span></div>
+        <div class="arrow">→</div>
+        <div class="node done"><b>3. Skip known ids</b><span>rows already in Bronze are dropped</span></div>
+        <div class="arrow">→</div>
+        <div class="node done"><b>4. Append</b><span>with a new <code>_batch_id</code></span></div>
+        <div class="arrow">→</div>
+        <div class="node done"><b>5. Move watermark</b><span>to the newest row just loaded</span></div>
+      </div>
+      <div class="chart" data-chart="incremental">
+        <h4>Transactions loaded into Bronze per run</h4>
+        <p class="sub">CI scenario: the source "as of 30 Sep", then the real source, then the same run again</p>
+        <div class="bars"></div>
+        <details><summary>Show as table</summary><div class="tbl"></div></details>
+      </div>
+      <h3>The trap: <code>&gt;</code> vs. <code>&gt;=</code></h3>
+      <p>Four transactions in the data share the exact same timestamp. Imagine the last run loaded row <b>A</b> at 10:00, and row <b>B</b>, also stamped 10:00, was committed a moment later:</p>
+      <div class="tbl-wrap"><table>
+        <thead><tr><th>Filter</th><th>Next run sees B?</th><th>Result</th></tr></thead>
+        <tbody>
+          <tr><td><code>ts &gt; 10:00</code></td><td>No: 10:00 is not greater than 10:00</td><td><b>B is lost forever</b>, silently</td></tr>
+          <tr><td><code>ts &gt;= 10:00</code> only</td><td>Yes, but A is read again too</td><td>A is duplicated</td></tr>
+          <tr><td><code>ts &gt;= 10:00</code> + skip known ids</td><td>Yes; A is skipped</td><td>Correct ✓ (what this repo does)</td></tr>
+        </tbody>
+      </table></div>
+      <div class="concept">
+        <header>Watermark-based incremental loading</header>
+        <dl>
+          <dt>What</dt><dd>Store "how far I got" after each load. Next time, ask the source only for rows after that point.</dd>
+          <dt>Why</dt><dd><ul><li>Cost and time grow with <em>new</em> data, not total data.</li><li>Less load on the app's database.</li><li>Each batch is traceable through <code>_batch_id</code>.</li></ul></dd>
+          <dt>How here</dt><dd><code>ingestion/ingest_to_bronze.py</code>. Event tables (<code>transacoes</code>, Gemini payloads) are incremental. Small tables that change in place (cards, goals) are reloaded in full each time ("snapshot"), and dbt snapshots keep their history. <code>--strategy full</code> resets everything; <code>--source-as-of</code> pretends it's an earlier day.</dd>
+          <dt>When to use</dt><dd>Append-mostly data with a trustworthy timestamp: events, transactions, logs.</dd>
+          <dt>When not</dt><dd><ul><li>Rows that get <b>edited or deleted</b>. The app has no <code>updated_at</code>, so an edited transaction is never picked up again. The real fixes are an <code>updated_at</code> column, or CDC (reading the database's change log with tools like Debezium).</li><li>Tiny tables: a full reload is simpler and just as fast.</li></ul></dd>
+        </dl>
+      </div>
+      <h3>How we know it works: three properties, three tests</h3>
+      <div class="tbl-wrap"><table>
+        <thead><tr><th>Property</th><th>Plain meaning</th><th>Test in <code>test_incremental_ingestion.py</code></th></tr></thead>
+        <tbody>
+          <tr><td><b>Equivalence</b></td><td>Day 1 + day 2 gives the same Bronze as one big load</td><td>Compares both warehouses row by row</td></tr>
+          <tr><td><b>Idempotency</b></td><td>Running twice changes nothing the second time</td><td>Rerun loads 0 rows</td></tr>
+          <tr><td><b>Late arrivals</b></td><td>Same-timestamp rows aren't lost</td><td>Loads A, then A+B at the same time → only B added</td></tr>
+        </tbody>
+      </table></div>
+      <div class="callout"><strong>Testing the test</strong>To prove the late-arrival test is useful, we briefly changed <code>&gt;=</code> to <code>&gt;</code> in the loader. The test failed, as it should, and then we put the code back. This is called <b>mutation testing</b>: break the code on purpose and check that a test notices.</div>
+    </section>
+
+    <!-- ============ INCREMENTAL DBT ============ -->
+    <section id="incremental-dbt">
+      <div class="eyebrow">Chapter 12 · <span class="chip new">step 3</span></div>
+      <h2 class="ch">Incremental dbt models</h2>
+      <p>The same idea, one layer up. <code>fct_transactions</code> no longer rebuilds itself from scratch. It processes only Silver rows that arrived after its newest row, then upserts them.</p>
+<pre><code>{{ config(materialized='incremental', unique_key='transaction_id',
+          incremental_strategy='delete+insert') }}
+SELECT ... FROM {{ ref('stg_transactions') }}
+{% if is_incremental() %}          -- false on the first run or with --full-refresh
+WHERE ingested_at &gt; (SELECT MAX(ingested_at) - 3 days FROM {{ this }})   -- lookback
+{% endif %}</code></pre>
+      <div class="concept">
+        <header>Incremental materialization</header>
+        <dl>
+          <dt>What</dt><dd>A table that dbt <em>updates</em> instead of re-creating. <code>is_incremental()</code> switches the filter on; <code>unique_key</code> tells dbt which existing rows to replace.</dd>
+          <dt>Why</dt><dd>Big fact tables take hours to rebuild. An incremental run touches only the new slice.</dd>
+          <dt>How here</dt><dd><b>delete+insert</b>: delete the target rows whose key is in the new batch, then insert the batch. It works the same on DuckDB and Postgres. The <b>lookback</b> (<code>incremental_lookback_days: 3</code>) re-reads the last few days on purpose: reprocessing a row is harmless, missing one isn't.</dd>
+          <dt>When to use</dt><dd>Large, append-mostly facts where a full rebuild is slow or expensive.</dd>
+          <dt>When not</dt><dd><b>Honestly, at 565 rows: not here.</b> A full rebuild takes milliseconds. It's in this repo to practise the pattern. Incremental models add real risks (drift, schema changes), so start with a table and switch only when it gets slow.</dd>
+        </dl>
+      </div>
+      <div class="callout warn"><strong>The risk: drift</strong>An incremental table can slowly disagree with its source if a run skips something. <code>tests/assert_incremental_fct_matches_silver.sql</code> compares the two in both directions on every build. When in doubt, <code>dbt build --full-refresh</code> rebuilds from zero.</div>
+      <div class="callout"><strong>A subtle fix this required</strong>Duplicates used to be resolved with <code>ROW_NUMBER() ... ORDER BY id</code>. With incremental loads, a duplicate arriving <em>later</em> but with a smaller id would "win" and change a row Gold had already published. Now the <b>first one to arrive wins</b> (<code>ORDER BY _ingested_at, id</code>), so history never rewrites itself.</div>
+    </section>
+
+    <!-- ============ ONE PLACE FOR RULES ============ -->
+    <section id="one-place-rules">
+      <div class="eyebrow">Chapter 13 · <span class="chip new">step 3</span></div>
+      <h2 class="ch">One place for rules (intermediate models)</h2>
+      <div class="grid-compare" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:1rem;">
+        <div class="chart" style="margin:0"><h4>Before</h4><p class="sub">Each model repeated the five rules</p>
+          <div class="flow vertical" style="margin:0">
+            <div class="node"><b>Bronze</b></div><div class="arrow">→</div>
+            <div class="node"><b>stg</b><span>WHERE rules pass</span></div><div class="arrow">+</div>
+            <div class="node"><b>quarantine</b><span>WHERE rules fail (rewritten)</span></div>
+          </div></div>
+        <div class="chart" style="margin:0"><h4>After</h4><p class="sub">Rules written once, as a label</p>
+          <div class="flow vertical" style="margin:0">
+            <div class="node"><b>Bronze</b></div><div class="arrow">→</div>
+            <div class="node done"><b>int_…_validated</b><span>adds <code>quarantine_reason</code></span></div><div class="arrow">→</div>
+            <div class="node"><b>stg</b><span>reason IS NULL</span></div><div class="arrow">+</div>
+            <div class="node"><b>quarantine</b><span>reason IS NOT NULL</span></div>
+          </div></div>
+      </div>
+      <div class="concept">
+        <header>Intermediate ("int_") models</header>
+        <dl>
+          <dt>What</dt><dd>A model between staging and marts that holds shared logic. Here it labels every transaction with its verdict.</dd>
+          <dt>Why</dt><dd>When two models split one table in two, they must be exact opposites. Written twice, they eventually drift apart. Written once, Bronze = Silver + Quarantine holds <b>by construction</b>, not just by test.</dd>
+          <dt>How here</dt><dd><code>models/silver/int_transactions_validated.sql</code>, materialized as a <b>view</b> (no extra storage; it's always computed fresh).</dd>
+          <dt>When to use</dt><dd>Any time you'd copy and paste SQL between models: shared joins, shared rules, shared deduplication.</dd>
+          <dt>When not</dt><dd>Logic used in exactly one place. An extra model there is just one more file to open.</dd>
+        </dl>
+      </div>
+    </section>
+
+    <!-- ============ GRAIN ============ -->
+    <section id="grain">
+      <div class="eyebrow">Chapter 14 · <span class="chip new">step 3</span></div>
+      <h2 class="ch">Grain, star schema, and spines</h2>
+      <p>The first question to ask about any table is: <b>what does one row mean?</b> That's its <b>grain</b>. Mixing grains is the #1 cause of wrong totals.</p>
+      <div class="tbl-wrap"><table>
+        <thead><tr><th>Gold table</th><th>Type</th><th>One row = …</th><th class="num">Rows</th></tr></thead>
+        <tbody>
+          <tr><td><code>fct_transactions</code></td><td>fact</td><td>one transaction</td><td class="num">565</td></tr>
+          <tr><td><code>fct_installments</code> <span class="chip new">new</span></td><td>fact</td><td>one installment payment of a split purchase</td><td class="num">30</td></tr>
+          <tr><td><code>dim_date</code> <span class="chip new">new</span></td><td>dimension</td><td>one calendar day (2026-01-01 → 2027-12-31)</td><td class="num">730</td></tr>
+          <tr><td><code>dim_users / dim_categories / dim_cards</code></td><td>dimension</td><td>one user / category / card</td><td class="num">—</td></tr>
+          <tr><td><code>mart_monthly_cashflow</code></td><td>mart</td><td>one user × month</td><td class="num">60</td></tr>
+          <tr><td><code>mart_budget_vs_actual</code> <span class="chip new">new</span></td><td>mart</td><td>one user × category × month</td><td class="num">60</td></tr>
+        </tbody>
+      </table></div>
+      <h3>The star schema</h3>
+      <div class="flow">
+        <div class="node"><b>dim_users</b><span>who</span></div><div class="arrow">→</div>
+        <div class="node"><b>dim_categories</b><span>what kind</span></div><div class="arrow">→</div>
+        <div class="node done"><b>fct_transactions</b><span>the events, with numbers</span></div><div class="arrow">←</div>
+        <div class="node"><b>dim_cards</b><span>paid how</span></div><div class="arrow">←</div>
+        <div class="node"><b>dim_date</b><span>when</span></div>
+      </div>
+      <p>Facts hold events and numbers; dimensions hold the descriptions you filter and group by. Any question becomes "fact joined to a few dimensions".</p>
+      <div class="concept">
+        <header>A generated date dimension</header>
+        <dl>
+          <dt>What</dt><dd>A table with one row per day and helpful columns: month start, quarter, weekday, weekend flag.</dd>
+          <dt>Why</dt><dd>"Group by month" and "weekends only" are defined once instead of being rewritten in every query. It also contains days with <em>no</em> transactions, which facts can't.</dd>
+          <dt>How here</dt><dd>A <code>WITH RECURSIVE</code> query counts day by day from <code>calendar_start_date</code> to <code>future_date_cutoff</code>. No source table is needed.</dd>
+          <dt>When not</dt><dd>Never skip it in a real warehouse. It's that useful. (Packages like <code>dbt_utils.date_spine</code> do the same; this repo writes it by hand to show how it works.)</dd>
+        </dl>
+      </div>
+      <h3>Spines: making "nothing happened" visible</h3>
+      <p>The budget mart asks "how much of each monthly limit was used?" If you only <code>GROUP BY</code> the transactions, a month with <b>no</b> spending in a category produces <b>no row</b>, and the report silently skips the best-behaved months. A spine fixes this: first build every <i>limit × month</i> combination, then <code>LEFT JOIN</code> the actual spending onto it.</p>
+      <div class="chart" data-chart="spine">
+        <h4>mart_budget_vs_actual: 60 rows, and why the spine matters</h4>
+        <p class="sub">10 spending limits × 6 months · rows a plain GROUP BY would have dropped</p>
+        <div class="stack"></div>
+        <div class="stack-legend"></div>
+      </div>
+      <div class="chart" data-chart="budget">
+        <h4>Budget status across all 60 limit-months</h4>
+        <p class="sub">over_limit: spent more than the limit · near_limit: 80–100% used</p>
+        <div class="bars"></div>
+        <details><summary>Show as table</summary><div class="tbl"></div></details>
+      </div>
+      <div class="callout"><strong>Grain tests</strong><code>tests/assert_budget_mart_one_row_per_grain.sql</code> fails if any user × category × month appears twice. That would happen if someone created two limits for one category, which would silently double the budget.</div>
+    </section>
+
+    <!-- ============ CROSS-DB ============ -->
+    <section id="cross-db">
+      <div class="eyebrow">Chapter 15 · <span class="chip new">step 3</span></div>
+      <h2 class="ch">One dbt project, two databases</h2>
+      <p>SQL is mostly standard, but every database has its own dialect. Of all the models here, only a few spots differed between DuckDB and Postgres:</p>
+      <div class="tbl-wrap"><table>
+        <thead><tr><th>Need</th><th>DuckDB</th><th>Postgres</th><th>Solution</th></tr></thead>
+        <tbody>
+          <tr><td>Read a JSON key</td><td><code>json_extract_string(j, '$.valor')</code></td><td><code>j::jsonb -&gt;&gt; 'valor'</code></td><td>own macro <code>json_text()</code></td></tr>
+          <tr><td>Cast, NULL if invalid</td><td><code>TRY_CAST(x AS DECIMAL)</code></td><td>doesn't exist → regex check, then cast</td><td>own macro <code>safe_cast_number()</code></td></tr>
+          <tr><td>Days between dates</td><td><code>DATEDIFF('day', a, b)</code></td><td><code>b - a</code></td><td>built-in <code>dbt.datediff()</code></td></tr>
+          <tr><td>First day of month</td><td colspan="2"><code>DATE_TRUNC</code> exists in both, but return types differ</td><td>built-in <code>dbt.date_trunc()</code></td></tr>
+        </tbody>
+      </table></div>
+<pre><code>{% macro json_text(column, key) %}{{ return(adapter.dispatch('json_text')(column, key)) }}{% endmacro %}
+{% macro default__json_text(column, key) %}  json_extract_string({{ column }}, '$.{{ key }}') {% endmacro %}
+{% macro postgres__json_text(column, key) %} (CAST({{ column }} AS jsonb) -&gt;&gt; '{{ key }}')   {% endmacro %}</code></pre>
+      <div class="concept">
+        <header><code>adapter.dispatch</code>: one macro name, one version per database</header>
+        <dl>
+          <dt>What</dt><dd>dbt looks for <code>postgres__json_text</code> when the target is Postgres, and falls back to <code>default__json_text</code> otherwise.</dd>
+          <dt>Why</dt><dd>Models stay readable and engine-neutral. Moving to Snowflake later would mean adding <code>snowflake__…</code> versions, not editing every model.</dd>
+          <dt>How here</dt><dd><code>macros/cross_db.sql</code>. <code>profiles.yml</code> has two targets: <code>dev</code> (DuckDB) and <code>postgres</code>. CI job 2 runs the full build on a real Postgres 15 server.</dd>
+          <dt>When to use</dt><dd>When you really run on more than one engine: dev vs. prod, or during a migration.</dd>
+          <dt>When not</dt><dd>If you'll only ever use one warehouse, write its dialect directly. Abstraction for an imaginary second database is wasted effort.</dd>
+        </dl>
+      </div>
+      <div class="callout warn"><strong>What the first Postgres run caught</strong>The first CI run on Postgres failed, while DuckDB had passed the same code for weeks:
+        <ul>
+          <li><code>CAST(x AS DOUBLE)</code>: <code>DOUBLE</code> is a DuckDB name. Standard SQL says <code>DOUBLE PRECISION</code>, which works on both.</li>
+          <li><code>CAST('1.0' AS INTEGER)</code>: DuckDB quietly accepts it; Postgres refuses. The CSV wrote installment numbers as <code>1.0</code> because pandas stored that column as floats. Fix: cast to <code>DECIMAL</code> first.</li>
+        </ul>
+        Lenient databases hide sloppy data. Running a second, stricter engine in CI is cheap and finds these bugs early.</div>
+      <div class="callout"><strong>Why Bronze became all-text</strong>Before step 3, DuckDB guessed column types while loading, so a column could be a number on DuckDB and text on Postgres. Now Bronze stores everything as text on both engines, and Silver does every cast explicitly. Raw data stays raw, and type problems surface in one known place.</div>
+    </section>
+
+    <!-- ============ DBT DOCS ============ -->
+    <section id="dbt-docs">
+      <div class="eyebrow">Chapter 16 · <span class="chip new">step 3</span></div>
+      <h2 class="ch">dbt docs and the lineage graph</h2>
+      <p><code>dbt docs generate</code> turns the project into a website: every model, column, description and test, plus a <b>lineage graph</b> showing which table feeds which. CI publishes it after every green build:</p>
+      <p><a href="https://gomes-data-engineer.github.io/finbot/">gomes-data-engineer.github.io/finbot</a> (click the blue icon at the bottom right of that page for the graph).</p>
+      <div class="concept">
+        <header>Documentation as code</header>
+        <dl>
+          <dt>What</dt><dd>Descriptions live in the same YAML as the tests, in Git, and the website is generated from them.</dd>
+          <dt>Why</dt><dd>Docs in a wiki go stale. Docs generated on every build can't drift from the code. And the lineage graph answers "if I change this column, what breaks?" in seconds.</dd>
+          <dt>How here</dt><dd>CI job 3 builds the warehouse, runs <code>dbt docs generate --static</code> (one self-contained HTML file), and deploys it with GitHub Pages.</dd>
+          <dt>When to use</dt><dd>Always, once anyone besides you reads the data.</dd>
+          <dt>When not</dt><dd>The catalog includes column names and table sizes. With real company data you'd host it privately, not on public Pages. Here everything is synthetic.</dd>
+        </dl>
+      </div>
     </section>
 
     <!-- ============ CHANGELOG ============ -->
@@ -469,7 +703,16 @@ SELECT ... WHERE mart_total &lt;&gt; fact_total</code></pre>
         <li><b>Step 2: README reframe</b> <span class="chip done">done</span>
           <ul><li>The story now leads with the platform (app → warehouse → analytics) and treats data quality as one strength within it. That fits an Analytics/Data Engineer profile.</li>
           <li>Corrected one claim: ingestion is a full refresh today, not watermark-incremental.</li></ul></li>
-        <li class="todo"><b>Step 3: Incremental loads, new Gold models, Postgres target, dbt docs</b></li>
+        <li><b>Step 3: Incremental loads, new Gold models, Postgres, dbt docs</b> <span class="chip done">done</span>
+          <ul>
+            <li>Ingestion rewritten around a small adapter: one load logic, two engines. Watermark loading for event tables.</li>
+            <li><code>fct_transactions</code> became incremental, with a drift test against Silver.</li>
+            <li>The transaction rules moved into one intermediate model; stg and quarantine both read it.</li>
+            <li>New: <code>dim_date</code>, <code>fct_installments</code>, <code>mart_budget_vs_actual</code> (with a spine). dbt went from 72 to 94 steps.</li>
+            <li>Postgres target + CI job. Its first run failed on 2 type issues DuckDB had tolerated; fixed, now 94/94 on both engines.</li>
+            <li>dbt docs published to GitHub Pages after every green build.</li>
+          </ul>
+          <i>Lessons:</i> an incremental system needs tests for <em>properties</em> (equivalence, idempotency), not just values. And "first one wins" must be defined by arrival time, or history rewrites itself.</li>
         <li class="todo"><b>Step 4: Airflow + Banco Central + Telegram alerts</b></li>
         <li class="todo"><b>Step 5: Portfolio update</b></li>
       </ul>
@@ -482,12 +725,12 @@ SELECT ... WHERE mart_total &lt;&gt; fact_total</code></pre>
       <div class="tbl-wrap"><table>
         <thead><tr><th>Next piece</th><th>Concept you'll learn</th><th>Status</th></tr></thead>
         <tbody>
-          <tr><td>Watermark ingestion + incremental <code>fct_transactions</code></td><td>Incremental loading, idempotency, backfills</td><td><span class="chip todo">next</span></td></tr>
-          <tr><td><code>fct_installments</code>, <code>dim_date</code>, budget vs. actual</td><td>Star schema, grain, conformed dimensions</td><td><span class="chip todo">next</span></td></tr>
-          <tr><td>Postgres dbt target in CI</td><td>Cross-database SQL, adapters</td><td><span class="chip todo">next</span></td></tr>
-          <tr><td>Published <code>dbt docs</code></td><td>Lineage graphs, documentation as code</td><td><span class="chip todo">next</span></td></tr>
-          <tr><td>Airflow DAG</td><td>Orchestration, retries, catchup/backfill, alerting</td><td><span class="chip todo">later</span></td></tr>
-          <tr><td>Banco Central IPCA</td><td>API ingestion, enrichment, real vs. nominal values</td><td><span class="chip todo">later</span></td></tr>
+          <tr><td>Watermark ingestion + incremental <code>fct_transactions</code></td><td>Incremental loading, idempotency, backfills</td><td><span class="chip done">done (step 3)</span></td></tr>
+          <tr><td><code>fct_installments</code>, <code>dim_date</code>, budget vs. actual</td><td>Star schema, grain, conformed dimensions</td><td><span class="chip done">done (step 3)</span></td></tr>
+          <tr><td>Postgres dbt target in CI</td><td>Cross-database SQL, adapters</td><td><span class="chip done">done (step 3)</span></td></tr>
+          <tr><td>Published <code>dbt docs</code></td><td>Lineage graphs, documentation as code</td><td><span class="chip done">done (step 3)</span></td></tr>
+          <tr><td>Airflow DAG</td><td>Orchestration, retries, catchup/backfill, alerting</td><td><span class="chip todo">next (step 4)</span></td></tr>
+          <tr><td>Banco Central IPCA</td><td>API ingestion, enrichment, real vs. nominal values</td><td><span class="chip todo">next (step 4)</span></td></tr>
         </tbody>
       </table></div>
     </section>
@@ -508,6 +751,11 @@ SELECT ... WHERE mart_total &lt;&gt; fact_total</code></pre>
           <tr><td><b>Data contract</b></td><td>A written, testable promise about columns and types (the Gold contract; the Gemini JSON contract).</td></tr>
           <tr><td><b>Source freshness</b></td><td>dbt check that fails if the newest source row is older than a threshold (24h warn / 48h error here).</td></tr>
           <tr><td><b>Seed (random)</b></td><td>A fixed starting number so "random" data is the same every run. Not the same as a <code>dbt seed</code> (a CSV loaded by dbt).</td></tr>
+          <tr><td><b>Lookback window</b></td><td>Re-reading a few days before the watermark on purpose, to catch late-arriving rows. Safe because loads are idempotent.</td></tr>
+          <tr><td><b>Full refresh</b></td><td>Throw away an incremental table and rebuild it from scratch (<code>dbt build --full-refresh</code>, <code>--strategy full</code>). The "reset button" when drift is suspected.</td></tr>
+          <tr><td><b>Spine</b></td><td>A table of every combination you expect (every month, every limit × month) that you LEFT JOIN facts onto, so missing combinations show up as zeros instead of disappearing.</td></tr>
+          <tr><td><b>CDC</b></td><td>Change Data Capture: reading the database's own change log to get inserts, updates <em>and deletes</em>. What you need when there is no reliable <code>updated_at</code>.</td></tr>
+          <tr><td><b>Mutation testing</b></td><td>Deliberately breaking code to check that a test fails. If it doesn't, the test isn't protecting anything.</td></tr>
         </tbody>
       </table></div>
     </section>
@@ -535,7 +783,11 @@ SELECT ... WHERE mart_total &lt;&gt; fact_total</code></pre>
     defects: { unit: "defects", rows: [
       ["Completeness", 5], ["Validity", 5], ["Uniqueness", 4], ["Accuracy", 4], ["Consistency", 3], ["Timeliness", 2] ] },
     tests: { unit: "tests", rows: [
-      ["not_null", 26], ["unique", 12], ["relationships", 4], ["not_blank_string", 4], ["accepted_values", 4], ["non_negative_or_null", 3], ["singular (custom SQL)", 3] ] },
+      ["not_null", 35], ["unique", 14], ["singular (custom SQL)", 6], ["accepted_values", 5], ["non_negative_or_null", 5], ["relationships", 4], ["not_blank_string", 4] ] },
+    incremental: { unit: "transactions", rows: [
+      ["Day 1 (source as of 30 Sep)", 400], ["Day 2 (incremental)", 178], ["Day 2 again (rerun)", 0] ] },
+    budget: { unit: "limit-months", rows: [
+      ["within_limit", 54], ["near_limit", 4], ["over_limit", 2] ] },
     quarantine: { unit: "rows", rows: [
       ["duplicate_event", 4], ["null_category", 3], ["orphan_invoice_fk", 3], ["empty_description", 2], ["invalid_future_date", 1] ] },
   };
@@ -569,14 +821,18 @@ SELECT ... WHERE mart_total &lt;&gt; fact_total</code></pre>
       rows.map(([l, v]) => `<tr><td>${l}</td><td class="num">${v}</td></tr>`).join("")}<tr><td><b>Total</b></td><td class="num"><b>${total}</b></td></tr></tbody></table></div>`;
   }
 
-  function renderConservation(el) {
-    const parts = [["Silver (clean)", 565, "var(--series-1)"], ["Quarantine", 13, "var(--series-2)"]];
-    const total = 578;
+  const STACKS = {
+    conservation: { total: 578, totalLabel: "= 578 Bronze ✓", what: "Bronze rows",
+      parts: [["Silver (clean)", 565, "var(--series-1)"], ["Quarantine", 13, "var(--series-2)"]] },
+    spine: { total: 60, totalLabel: "= 60 rows", what: "limit-months",
+      parts: [["Had spending (GROUP BY finds these)", 45, "var(--series-1)"], ["Zero spending (only the spine keeps these)", 15, "var(--series-2)"]] },
+  };
+  function renderStack(el, { total, totalLabel, what, parts }) {
     const stack = el.querySelector(".stack"), legend = el.querySelector(".stack-legend");
     parts.forEach(([name, v, c]) => {
       const seg = document.createElement("div");
       seg.style.width = (v / total * 100) + "%"; seg.style.background = c; seg.style.minWidth = "4px";
-      const text = `${name}: ${v} of ${total} Bronze rows (${(v / total * 100).toFixed(1)}%)`;
+      const text = `${name}: ${v} of ${total} ${what} (${(v / total * 100).toFixed(1)}%)`;
       seg.addEventListener("mouseenter", e => showTip(e, text));
       seg.addEventListener("mousemove", moveTip);
       seg.addEventListener("mouseleave", hideTip);
@@ -584,13 +840,13 @@ SELECT ... WHERE mart_total &lt;&gt; fact_total</code></pre>
       const s = document.createElement("span"); s.style.setProperty("--c", c); s.textContent = `${name}: ${v}`;
       legend.append(s);
     });
-    const t = document.createElement("span"); t.style.setProperty("--c", "transparent"); t.innerHTML = `<b>= ${total} Bronze ✓</b>`;
+    const t = document.createElement("span"); t.style.setProperty("--c", "transparent"); t.innerHTML = `<b>${totalLabel}</b>`;
     legend.append(t);
   }
 
   document.querySelectorAll("[data-chart]").forEach(el => {
     const k = el.dataset.chart;
-    if (k === "conservation") renderConservation(el); else renderBars(el, DATA[k]);
+    if (STACKS[k]) renderStack(el, STACKS[k]); else renderBars(el, DATA[k]);
   });
 
   // ---- Theme toggle (per-viewer convenience only) ----
