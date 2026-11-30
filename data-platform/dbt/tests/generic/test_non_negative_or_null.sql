@@ -2,5 +2,5 @@
 SELECT *
 FROM {{ model }}
 WHERE {{ column_name }} IS NOT NULL
-  AND CAST({{ column_name }} AS DOUBLE) < 0
+  AND CAST({{ column_name }} AS DOUBLE PRECISION) < 0
 {% endtest %}

@@ -12,7 +12,8 @@ WITH typed AS (
         NULLIF(TRIM(CAST(id_fatura AS VARCHAR)), '')          AS invoice_id,
         NULLIF(TRIM(CAST(id_categoria AS VARCHAR)), '')       AS category_id,
         NULLIF(TRIM(CAST(id_parcelamento AS VARCHAR)), '')    AS installment_plan_id,
-        CAST(NULLIF(CAST(parcela_atual AS VARCHAR), '') AS INTEGER) AS installment_number,
+        -- Source CSV writes this as '1.0' (pandas float); go through DECIMAL so Postgres accepts it.
+        CAST(CAST(NULLIF(CAST(parcela_atual AS VARCHAR), '') AS DECIMAL(10,2)) AS INTEGER) AS installment_number,
         TRIM(CAST(descricao AS VARCHAR))                      AS description,
         CAST(valor AS DECIMAL(12,2))                          AS amount_brl,
         CAST(data_competencia AS DATE)                        AS competence_date,
