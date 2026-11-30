@@ -8,8 +8,11 @@ finbot_daily: the whole FinBot data platform as one daily Airflow DAG (Airflow 3
 Design notes
 - Airflow only ORCHESTRATES. The work runs in the data platform's own virtualenv
   (FINBOT_PYTHON / FINBOT_DBT), so Airflow's and dbt's Python dependencies never collide.
-- Each run loads the source "as of" the end of its data interval (`data_interval_end`).
-  That makes a run for a past day reproduce that day, which is what makes backfills work:
+- Each run loads the source "as of" its logical date. In Airflow 3, `@daily` uses a
+  CronTriggerTimetable: the run with logical date 2026-11-30T00:00 is the one that fires at
+  that moment, so it loads everything registered before midnight of the 30th (i.e. up to and
+  including 29 Nov). Because the date comes from the run, not the clock, a run for a past
+  date reproduces that date, which is what makes backfills work:
       airflow backfill create --dag-id finbot_daily --from-date 2026-11-01 --to-date 2026-11-07
 - Retries with exponential backoff absorb flaky network calls (e.g. the Banco Central API).
 - Any task failure sends a Telegram alert (finbot_alerts.py).
@@ -66,9 +69,9 @@ with DAG(
         bash_command=(
             f"cd {FINBOT_HOME} && {PY} ingestion/ingest_to_bronze.py "
             f"--engine {ENGINE} --mode {DATASET} "
-            # Scheduled/backfill runs have a data interval; a plain manual trigger may not,
-            # in which case everything available is loaded.
-            "{{ ('--source-as-of ' ~ data_interval_end.isoformat()) if data_interval_end else '' }} "
+            # Scheduled and backfill runs have a logical date; in Airflow 3 a plain manual
+            # trigger may not, in which case everything available is loaded.
+            "{{ ('--source-as-of ' ~ logical_date.isoformat()) if logical_date else '' }} "
             "{{ '--strategy full' if params.full_refresh else '' }}"
         ),
     )

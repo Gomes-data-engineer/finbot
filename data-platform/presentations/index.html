@@ -85,7 +85,7 @@
   /* Flow diagrams (HTML, wraps to vertical on phones) */
   .flow { display: flex; align-items: stretch; gap: 0; flex-wrap: wrap; margin: 1.2rem 0; }
   .flow .node { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 0.7rem 0.85rem; min-width: 120px; flex: 1 1 120px; font-size: 0.9rem; }
-  .flow .node b { display: block; font-size: 0.95rem; }
+  .flow .node b { display: block; font-size: 0.95rem; overflow-wrap: anywhere; }
   .flow .node span { color: var(--muted); font-size: 0.82rem; }
   .flow .node.done { border-top: 3px solid var(--good); }
   .flow .node.todo { border-top: 3px dashed var(--todo); opacity: 0.8; }
@@ -113,6 +113,12 @@
   .bars .val { position: absolute; top: 50%; transform: translateY(-50%); font-size: 0.82rem; color: var(--text); padding-left: 6px; font-variant-numeric: tabular-nums; }
   .bars .hit { position: absolute; inset: -3px 0; cursor: default; }
   .bars .row-hover .bar { filter: brightness(1.12); }
+  .pairs { display: grid; grid-template-columns: minmax(70px, max-content) 1fr; gap: 10px 10px; align-items: center; }
+  .pairs .lbl { font-size: 0.86rem; color: var(--muted); text-align: right; }
+  .pairs .grp { display: flex; flex-direction: column; gap: 2px; }
+  .pairs .track { position: relative; height: 14px; }
+  .pairs .bar { height: 100%; border-radius: 0 4px 4px 0; }
+  .pairs .val { position: absolute; top: 50%; transform: translateY(-50%); font-size: 0.78rem; padding-left: 6px; color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .stack { display: flex; height: 34px; gap: 2px; border-radius: 4px; overflow: hidden; }
   .stack div { height: 100%; position: relative; }
   .stack-legend { display: flex; gap: 1.2rem; flex-wrap: wrap; margin-top: 0.6rem; font-size: 0.86rem; color: var(--text); }
@@ -174,6 +180,11 @@
       <a href="#grain">Grain, star schema &amp; spines</a>
       <a href="#cross-db">One project, two databases</a>
       <a href="#dbt-docs">dbt docs &amp; lineage</a>
+      <h2>Step 4: Orchestration &amp; enrichment</h2>
+      <a href="#airflow">Orchestration with Airflow</a>
+      <a href="#backfill">Logical dates &amp; backfills</a>
+      <a href="#alerts">Alerting via Telegram</a>
+      <a href="#inflation">External API &amp; inflation</a>
       <h2>Journal</h2>
       <a href="#changelog">What changed, step by step</a>
       <a href="#roadmap">Roadmap</a>
@@ -209,11 +220,11 @@
         <div class="node done"><b>Dashboard</b><span>reads Gold only</span></div>
       </div>
       <div class="flow" aria-label="Pieces still to build">
-        <div class="node todo"><b>Airflow</b><span>runs the whole chain every day</span></div>
+        <div class="node done"><b>Airflow</b><span>runs the whole chain every day</span></div>
         <div class="arrow">+</div>
-        <div class="node todo"><b>Banco Central API</b><span>inflation data, a second source</span></div>
+        <div class="node done"><b>Banco Central API</b><span>inflation data, a second source</span></div>
         <div class="arrow">+</div>
-        <div class="node todo"><b>Alerts</b><span>Telegram message when a run fails</span></div>
+        <div class="node done"><b>Alerts</b><span>Telegram message when a run fails</span></div>
       </div>
       <div class="legend-row"><span><i></i>built</span><span><i class="todo"></i>coming next</span></div>
       <div class="callout"><strong>One sentence to remember</strong>The app's database is optimized for <em>writing</em> one transaction at a time; the warehouse is optimized for <em>reading</em> millions of rows to answer questions. Everything else in this guide follows from that difference.</div>
@@ -686,6 +697,144 @@ WHERE ingested_at &gt; (SELECT MAX(ingested_at) - 3 days FROM {{ this }})   -- l
       </div>
     </section>
 
+    <!-- ============ AIRFLOW ============ -->
+    <section id="airflow">
+      <div class="eyebrow">Chapter 17 · <span class="chip new">step 4</span></div>
+      <h2 class="ch">Orchestration with Airflow</h2>
+      <p>Until now a human (or CI) ran each command in order. In production, something has to run the chain every day, in the right order, retry what fails, and tell someone when it breaks. That's an <b>orchestrator</b>. Airflow describes the chain as a <b>DAG</b> (directed acyclic graph): tasks plus arrows, with no loops.</p>
+      <div class="flow">
+        <div class="node done"><b>extract_app_to_bronze</b><span>app data, incremental</span></div>
+        <div class="arrow">+</div>
+        <div class="node done"><b>extract_bcb_ipca</b><span>Banco Central API, 4 retries</span></div>
+        <div class="arrow">→</div>
+        <div class="node done"><b>reconcile_bronze</b><span>9 SQL checks</span></div>
+        <div class="arrow">→</div>
+        <div class="node done"><b>dbt_source_freshness</b><span>is the data recent?</span></div>
+        <div class="arrow">→</div>
+        <div class="node done"><b>dbt_build</b><span>21 models + 84 tests, 0 retries</span></div>
+      </div>
+      <p>The two extract tasks don't depend on each other, so Airflow runs them <b>in parallel</b>. Everything after waits for both.</p>
+      <div class="tbl-wrap"><table>
+        <thead><tr><th>Setting in <code>finbot_daily.py</code></th><th>What it does</th><th>Why this value</th></tr></thead>
+        <tbody>
+          <tr><td><code>schedule="@daily"</code></td><td>One run per day</td><td>The app's data changes daily</td></tr>
+          <tr><td><code>retries=2</code> + exponential backoff</td><td>A failed task is retried after 2, then 4 minutes</td><td>Most failures are temporary (network, locks)</td></tr>
+          <tr><td><code>retries=4</code> on the BCB task</td><td>More patience for one task</td><td>External APIs are the flakiest part</td></tr>
+          <tr><td><code>retries=0</code> on <code>dbt_build</code></td><td>Fail immediately</td><td>A failing data test won't pass on a retry. Alert a human instead.</td></tr>
+          <tr><td><code>execution_timeout=30min</code></td><td>Kill a stuck task</td><td>A hung task blocks every later run</td></tr>
+          <tr><td><code>max_active_runs=1</code></td><td>Never two runs at once</td><td>They share one warehouse and watermark</td></tr>
+          <tr><td><code>catchup=False</code></td><td>Don't auto-run every missed day</td><td>Turning the DAG on shouldn't silently start 180 runs. Backfill on purpose instead.</td></tr>
+        </tbody>
+      </table></div>
+      <div class="concept">
+        <header>Workflow orchestration</header>
+        <dl>
+          <dt>What</dt><dd>A scheduler that runs tasks in dependency order, retries them, records every run, and shows it all in a UI.</dd>
+          <dt>Why not cron?</dt><dd><ul><li>cron knows time, not dependencies: it can't wait for task A before starting B.</li><li>No retries, no history, no "which day failed?", no backfill.</li><li>Airflow gives you all of that, plus a UI where anyone can see the state of the pipeline.</li></ul></dd>
+          <dt>How here</dt><dd><b>Airflow only orchestrates; it doesn't compute.</b> Every task is a shell command that runs the platform's own scripts in <em>their own</em> virtualenv (<code>FINBOT_PYTHON</code>, <code>FINBOT_DBT</code>). Airflow and dbt pin different library versions; keeping them apart avoids dependency conflicts.</dd>
+          <dt>When to use</dt><dd>Several steps with dependencies that must run on a schedule, with visibility and retries.</dd>
+          <dt>When not</dt><dd>One script once a day: cron or a GitHub Actions schedule is enough. Alternatives worth knowing: <b>Dagster</b> (asset-oriented, great dbt integration), <b>Prefect</b>, or the orchestration built into dbt Cloud and Databricks Workflows.</dd>
+        </dl>
+      </div>
+      <div class="callout"><strong>Why Airflow 3, not 2</strong>The original plan said Airflow 2. By late 2026, Airflow 3 is the maintained line (3.4 came out in November). The DAG uses the 3.x imports (<code>airflow.sdk</code>, the <code>standard</code> provider) and is pinned to <b>3.3.2</b>. The newest release was only three weeks old, and a pipeline should run on a version that has had time to settle.</div>
+      <div class="callout warn"><strong>How it's verified</strong>CI job 4 installs Airflow with its official constraints file, runs DAG integrity tests, then runs the <b>whole DAG for real</b> with <code>airflow dags test</code>. The Docker setup (<code>docker-compose.airflow.yml</code>) is for running it locally with the UI. It isn't exercised in CI, so it is the least-tested piece.</div>
+    </section>
+
+    <!-- ============ BACKFILL ============ -->
+    <section id="backfill">
+      <div class="eyebrow">Chapter 18 · <span class="chip new">step 4</span></div>
+      <h2 class="ch">Logical dates and backfills</h2>
+      <p>Every Airflow run has a <b>logical date</b>: the moment it stands for. In Airflow 3, <code>@daily</code> fires at midnight, and the run that fires at 30 Nov 00:00 has logical date 30 Nov 00:00. The DAG passes that date to ingestion as <code>--source-as-of</code>, so <b>a run always loads the source exactly as it was at its own moment</b>, whenever the run actually executes.</p>
+      <div class="tbl-wrap"><table>
+        <thead><tr><th>Run (logical date)</th><th>Ingestion receives</th><th>Loads</th></tr></thead>
+        <tbody>
+          <tr><td>2026-11-28 00:00</td><td><code>--source-as-of 2026-11-28T00:00</code></td><td>everything registered up to the end of 27 Nov</td></tr>
+          <tr><td>2026-11-29 00:00</td><td><code>--source-as-of 2026-11-29T00:00</code></td><td>only what arrived on 28 Nov (watermark)</td></tr>
+          <tr><td>2026-11-30 00:00</td><td><code>--source-as-of 2026-11-30T00:00</code></td><td>only what arrived on 29 Nov</td></tr>
+        </tbody>
+      </table></div>
+      <div class="callout warn"><strong>Airflow 2 vs. 3: a difference CI caught</strong>In Airflow 2, <code>@daily</code> runs had a one-day <b>data interval</b>: the run dated 29 Nov covered 29 Nov → 30 Nov and executed after it ended. In Airflow 3, <code>@daily</code> uses a <em>trigger</em> timetable: no interval width, and the logical date is simply when the run fires. The first CI run used the Airflow 2 mental model (logical date 29 Nov) and its reconciliation found <b>16</b> defects instead of 23, because the defect rows registered on 29 Nov at noon were (correctly) not yet "in the source". The DAG now uses <code>logical_date</code> explicitly, and CI fails unless the DAG run finds all 23. <i>Lesson:</i> a green run isn't proof; assert on what the run actually did.</div>
+      <div class="concept">
+        <header>Backfill</header>
+        <dl>
+          <dt>What</dt><dd>Running the pipeline for past dates: to fill history the first time, or to redo days after fixing a bug.</dd>
+          <dt>Why it works here</dt><dd>Because of two properties from earlier chapters: runs are <b>parameterised by their date</b> (they don't read "today" from the clock), and loads are <b>idempotent</b> (re-running a day adds nothing twice).</dd>
+          <dt>How here</dt><dd><code>airflow backfill create --dag-id finbot_daily --from-date 2026-11-01 --to-date 2026-11-07</code>. To rebuild everything from zero, trigger the DAG with <code>{"full_refresh": true}</code>: it passes <code>--strategy full</code> to ingestion and <code>--full-refresh</code> to dbt.</dd>
+          <dt>When to use</dt><dd>First deployment, after a bug fix in transformation logic, or after a source outage.</dd>
+          <dt>Watch out</dt><dd>A pipeline that uses <code>now()</code> or <code>date.today()</code> internally cannot be backfilled correctly. Always derive dates from the run's interval.</dd>
+        </dl>
+      </div>
+    </section>
+
+    <!-- ============ ALERTS ============ -->
+    <section id="alerts">
+      <div class="eyebrow">Chapter 19 · <span class="chip new">step 4</span></div>
+      <h2 class="ch">Alerting through the FinBot Telegram bot</h2>
+      <div class="flow">
+        <div class="node"><b>A task fails</b><span>after its last retry</span></div>
+        <div class="arrow">→</div>
+        <div class="node done"><b>on_failure_callback</b><span><code>notify_telegram_on_failure</code></span></div>
+        <div class="arrow">→</div>
+        <div class="node done"><b>Token configured?</b><span>yes → send · no → just log</span></div>
+        <div class="arrow">→</div>
+        <div class="node done"><b>Telegram message</b><span>DAG, task, try, error, log link</span></div>
+      </div>
+<pre><code>🔴 FinBot pipeline failed
+DAG: finbot_daily
+Task: dbt_build (try 1)
+Run: scheduled__2026-11-29T00:00:00+00:00
+Error: 3 tests failed
+Log: http://localhost:8080/...</code></pre>
+      <div class="concept">
+        <header>Failure alerts</header>
+        <dl>
+          <dt>What</dt><dd>A function Airflow calls when a task finally fails, which sends a message to where people actually look.</dd>
+          <dt>Why</dt><dd>A pipeline that fails silently is worse than no pipeline: people keep trusting yesterday's numbers.</dd>
+          <dt>How here</dt><dd><code>airflow/dags/finbot_alerts.py</code> reuses the app's Telegram bot. The token and chat id come from <b>environment variables</b>, never from code. Without them the alert is only logged, so CI and local runs need no secrets.</dd>
+          <dt>Two rules</dt><dd><ul><li><b>An alert must never raise.</b> If Telegram is down, log and move on; otherwise the alert's error would hide the real one. (Tested.)</li><li><b>Alert on what a human must act on.</b> That's why retried tasks alert only after their last try.</li></ul></dd>
+          <dt>When not</dt><dd>Alerting on every warning trains people to ignore alerts. Warnings (like source freshness &gt; 24h) belong in a dashboard; failures go to a chat.</dd>
+        </dl>
+      </div>
+    </section>
+
+    <!-- ============ EXTERNAL API + INFLATION ============ -->
+    <section id="inflation">
+      <div class="eyebrow">Chapter 20 · <span class="chip new">step 4</span></div>
+      <h2 class="ch">A second source: inflation from the Banco Central</h2>
+      <p>R$ 1,000 spent in June buys less in November, because prices went up. To compare months fairly, the warehouse now restates each month's spending in "November reais", using the official IPCA published by the Banco Central (SGS series 433, a free public API).</p>
+      <div class="chart" data-chart="realspend">
+        <h4>Total spending per month: nominal vs. in November 2026 reais</h4>
+        <p class="sub">All 10 synthetic users · the gap is the inflation between that month and November</p>
+        <div class="pairs"></div>
+        <div class="stack-legend"></div>
+        <details><summary>Show as table</summary><div class="tbl"></div></details>
+      </div>
+      <h3>The math, step by step</h3>
+      <div class="flow">
+        <div class="node"><b>1. Monthly IPCA</b><span>Jul 0.07%, Aug −0.32%, Sep 0.82%, Oct 0.14%</span></div>
+        <div class="arrow">→</div>
+        <div class="node"><b>2. Price index</b><span>running product of (1 + IPCA/100)</span></div>
+        <div class="arrow">→</div>
+        <div class="node"><b>3. Factor to base</b><span>index(Nov) ÷ index(Jun) = 1.0071</span></div>
+        <div class="arrow">→</div>
+        <div class="node done"><b>4. Real value</b><span>R$ 25,253.75 × 1.0071 = R$ 25,432.69</span></div>
+      </div>
+<pre><code>-- SQL has SUM() but no PRODUCT(). Logarithms turn a product into a sum:
+--   a × b × c  =  EXP( LN(a) + LN(b) + LN(c) )
+EXP(SUM(LN(1 + ipca_pct / 100.0)) OVER (ORDER BY month_start)) AS price_index</code></pre>
+      <div class="callout warn"><strong>Late-published data: November has no IPCA yet</strong>IPCA comes out about 10 days after the month ends. Today November's value doesn't exist, so the mart reuses October's index (assumes 0% for November) and sets <code>is_ipca_estimated = true</code>. Next month's run replaces the estimate automatically, because the IPCA table is reloaded in full every time. Flag estimates explicitly; never let a guess look like a fact.</div>
+      <div class="concept">
+        <header>Ingesting an external API</header>
+        <dl>
+          <dt>What</dt><dd>Pulling data you don't control from someone else's service over HTTP.</dd>
+          <dt>Why it needs care</dt><dd><ul><li>It can be slow or down → <b>retry with exponential backoff</b> (wait 2s, 4s, 8s…, so a struggling server isn't hammered).</li><li>It can change format or return an error page → <b>validate before loading</b> (list of rows, dd/mm/yyyy dates, numeric values) and fail loudly otherwise.</li><li>It can revise past values → reload the whole (small) series each time: the <b>snapshot</b> pattern.</li></ul></dd>
+          <dt>How here</dt><dd><code>ingestion/ingest_bcb.py</code>. CI uses <code>--offline</code>: a committed copy of the same public series. Tests must never depend on someone else's server being up.</dd>
+          <dt>When to use</dt><dd>Reference data that makes your own data more meaningful: inflation, exchange rates (PTAX), interest rates (Selic), holidays.</dd>
+          <dt>When not</dt><dd>Don't call an API from inside a dashboard or a dbt model. Land it in Bronze first, like any other source, so it's versioned, tested and replayable.</dd>
+        </dl>
+      </div>
+    </section>
+
     <!-- ============ CHANGELOG ============ -->
     <section id="changelog">
       <div class="eyebrow">Journal</div>
@@ -713,7 +862,15 @@ WHERE ingested_at &gt; (SELECT MAX(ingested_at) - 3 days FROM {{ this }})   -- l
             <li>dbt docs published to GitHub Pages after every green build.</li>
           </ul>
           <i>Lessons:</i> an incremental system needs tests for <em>properties</em> (equivalence, idempotency), not just values. And "first one wins" must be defined by arrival time, or history rewrites itself.</li>
-        <li class="todo"><b>Step 4: Airflow + Banco Central + Telegram alerts</b></li>
+        <li><b>Step 4: Airflow + Banco Central + Telegram alerts</b> <span class="chip done">done</span>
+          <ul>
+            <li>New source: monthly IPCA from the Banco Central API (retries, validation, offline snapshot for CI).</li>
+            <li><code>mart_real_spending</code>: spending in today's reais, with unpublished months flagged as estimates.</li>
+            <li>Airflow 3.3 DAG: parallel extracts → reconciliation → freshness → dbt build; retries, timeouts, backfills, <code>full_refresh</code> switch.</li>
+            <li>Failure alerts through the app's Telegram bot; the alert itself can never crash.</li>
+            <li>CI job 4 runs the whole DAG for real and checks what it did, not just that it went green.</li>
+          </ul>
+          <i>Lessons:</i> check which major version is current before following an old plan (Airflow 3, not 2). And the same word can change meaning between versions: "the run for 29 Nov" means a different time window in Airflow 2 and 3.</li>
         <li class="todo"><b>Step 5: Portfolio update</b></li>
       </ul>
     </section>
@@ -729,8 +886,9 @@ WHERE ingested_at &gt; (SELECT MAX(ingested_at) - 3 days FROM {{ this }})   -- l
           <tr><td><code>fct_installments</code>, <code>dim_date</code>, budget vs. actual</td><td>Star schema, grain, conformed dimensions</td><td><span class="chip done">done (step 3)</span></td></tr>
           <tr><td>Postgres dbt target in CI</td><td>Cross-database SQL, adapters</td><td><span class="chip done">done (step 3)</span></td></tr>
           <tr><td>Published <code>dbt docs</code></td><td>Lineage graphs, documentation as code</td><td><span class="chip done">done (step 3)</span></td></tr>
-          <tr><td>Airflow DAG</td><td>Orchestration, retries, catchup/backfill, alerting</td><td><span class="chip todo">next (step 4)</span></td></tr>
-          <tr><td>Banco Central IPCA</td><td>API ingestion, enrichment, real vs. nominal values</td><td><span class="chip todo">next (step 4)</span></td></tr>
+          <tr><td>Airflow DAG</td><td>Orchestration, retries, catchup/backfill, alerting</td><td><span class="chip done">done (step 4)</span></td></tr>
+          <tr><td>Banco Central IPCA</td><td>API ingestion, enrichment, real vs. nominal values</td><td><span class="chip done">done (step 4)</span></td></tr>
+          <tr><td>Portfolio update (EN + PT)</td><td>Presenting technical work to recruiters</td><td><span class="chip todo">next (step 5)</span></td></tr>
         </tbody>
       </table></div>
     </section>
@@ -755,6 +913,11 @@ WHERE ingested_at &gt; (SELECT MAX(ingested_at) - 3 days FROM {{ this }})   -- l
           <tr><td><b>Full refresh</b></td><td>Throw away an incremental table and rebuild it from scratch (<code>dbt build --full-refresh</code>, <code>--strategy full</code>). The "reset button" when drift is suspected.</td></tr>
           <tr><td><b>Spine</b></td><td>A table of every combination you expect (every month, every limit × month) that you LEFT JOIN facts onto, so missing combinations show up as zeros instead of disappearing.</td></tr>
           <tr><td><b>CDC</b></td><td>Change Data Capture: reading the database's own change log to get inserts, updates <em>and deletes</em>. What you need when there is no reliable <code>updated_at</code>.</td></tr>
+          <tr><td><b>DAG</b></td><td>Directed acyclic graph: tasks connected by arrows, with no loops. Airflow's unit of work.</td></tr>
+          <tr><td><b>Logical date</b></td><td>The moment an Airflow run stands for. In Airflow 3 a <code>@daily</code> run's logical date is when it fires (midnight). Airflow 2 used one-day "data intervals" instead.</td></tr>
+          <tr><td><b>Backfill</b></td><td>Running a pipeline for past dates, to fill history or redo days after a fix.</td></tr>
+          <tr><td><b>Exponential backoff</b></td><td>Waiting longer after each failed retry (2s, 4s, 8s…) so a struggling service gets room to recover.</td></tr>
+          <tr><td><b>Nominal vs. real</b></td><td>Nominal = the reais actually paid. Real = restated in one month's prices, so months can be compared fairly.</td></tr>
           <tr><td><b>Mutation testing</b></td><td>Deliberately breaking code to check that a test fails. If it doesn't, the test isn't protecting anything.</td></tr>
         </tbody>
       </table></div>
@@ -844,9 +1007,37 @@ WHERE ingested_at &gt; (SELECT MAX(ingested_at) - 3 days FROM {{ this }})   -- l
     legend.append(t);
   }
 
+  // Nominal vs real spending (same unit, so one shared axis; paired bars per month)
+  const REAL = [
+    ["Jun", 25253.75, 25432.69, false], ["Jul", 31439.19, 31639.80, false], ["Aug", 30575.93, 30869.81, false],
+    ["Sep", 32938.53, 32984.64, false], ["Oct", 27585.75, 27585.75, false], ["Nov", 24365.86, 24365.86, true],
+  ];
+  function renderPairs(el) {
+    const max = Math.max(...REAL.map(r => Math.max(r[1], r[2])));
+    const fmt = v => "R$ " + v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const box = el.querySelector(".pairs");
+    REAL.forEach(([m, nom, real, est]) => {
+      const lbl = document.createElement("div"); lbl.className = "lbl"; lbl.textContent = m + (est ? " *" : "");
+      const grp = document.createElement("div"); grp.className = "grp";
+      [["Nominal", nom, "var(--series-1)"], ["In Nov-2026 reais", real, "var(--series-2)"]].forEach(([name, v, c]) => {
+        const t = document.createElement("div"); t.className = "track";
+        const pct = v / max * 80;
+        t.innerHTML = `<div class="bar" style="width:${pct}%;background:${c}"></div><span class="val" style="left:${pct}%">${fmt(v)}</span>`;
+        const text = `${m} 2026 · ${name}: ${fmt(v)}` + (name !== "Nominal" ? ` (+${fmt(real - nom)} vs nominal)` : "") + (est ? " · IPCA estimated" : "");
+        t.addEventListener("mouseenter", e => showTip(e, text)); t.addEventListener("mousemove", moveTip); t.addEventListener("mouseleave", hideTip);
+        grp.append(t);
+      });
+      box.append(lbl, grp);
+    });
+    el.querySelector(".stack-legend").innerHTML =
+      '<span style="--c:var(--series-1)">Nominal (what was paid)</span><span style="--c:var(--series-2)">In November-2026 reais</span><span style="--c:transparent">* IPCA not yet published</span>';
+    el.querySelector(".tbl").innerHTML = `<div class="tbl-wrap"><table><thead><tr><th>Month</th><th class="num">Nominal</th><th class="num">Real (Nov-2026 R$)</th><th class="num">Difference</th></tr></thead><tbody>${
+      REAL.map(([m, n, r, e]) => `<tr><td>${m}${e ? " (IPCA estimated)" : ""}</td><td class="num">${fmt(n)}</td><td class="num">${fmt(r)}</td><td class="num">${fmt(r - n)}</td></tr>`).join("")}</tbody></table></div>`;
+  }
+
   document.querySelectorAll("[data-chart]").forEach(el => {
     const k = el.dataset.chart;
-    if (STACKS[k]) renderStack(el, STACKS[k]); else renderBars(el, DATA[k]);
+    if (k === "realspend") renderPairs(el); else if (STACKS[k]) renderStack(el, STACKS[k]); else renderBars(el, DATA[k]);
   });
 
   // ---- Theme toggle (per-viewer convenience only) ----

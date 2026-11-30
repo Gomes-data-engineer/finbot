@@ -168,11 +168,14 @@ jobs:
       - name: DAG integrity + alert tests
         run: pytest data-platform/airflow/tests -v
 
-      - name: Run the whole DAG once (logical date 2026-11-29)
+      - name: Run the whole DAG once (logical date 2026-11-30 = loads everything up to 29 Nov)
         run: |
           /tmp/finbot-venv/bin/python data-platform/seed/generate_synthetic_data.py --seed 42 --inject-defects
-          airflow dags test finbot_daily 2026-11-29 2>&1 | tee dag_test.log
+          airflow dags test finbot_daily 2026-11-30 2>&1 | tee dag_test.log
+          # Don't trust a green status alone: check the run did the work we expect.
           grep -Eq "state=success|DagRunState.SUCCESS" dag_test.log || { echo "DAG run did not succeed"; exit 1; }
+          grep -q "Total defects detected: 23" dag_test.log || { echo "Expected all 23 planted defects in Bronze"; exit 1; }
+          grep -Eq "Done\. PASS=[0-9]+ WARN=0 ERROR=0" dag_test.log || { echo "dbt build inside the DAG did not pass"; exit 1; }
 
   # ---------------------------------------------------------------------------------
   # Job 3: publish dbt docs (model catalog + lineage graph) to GitHub Pages.
