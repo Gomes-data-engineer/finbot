@@ -1,0 +1,22 @@
+# Local Airflow 3 (standalone: scheduler + API server + SQLite metadata DB in one container).
+# Fine for a laptop demo; production would use Postgres for metadata and separate components.
+#
+#   docker compose -f data-platform/docker-compose.airflow.yml up --build
+#   UI: http://localhost:8080  (user "admin"; the password is printed in the logs and saved in
+#        /opt/airflow/simple_auth_manager_passwords.json.generated inside the container)
+services:
+  airflow:
+    build:
+      context: .
+      dockerfile: airflow/Dockerfile
+    command: standalone
+    ports:
+      - "8080:8080"
+    environment:
+      # Optional Telegram alerts (leave empty to only log failures)
+      FINBOT_ALERT_TELEGRAM_TOKEN: ${FINBOT_ALERT_TELEGRAM_TOKEN:-}
+      FINBOT_ALERT_TELEGRAM_CHAT_ID: ${FINBOT_ALERT_TELEGRAM_CHAT_ID:-}
+      # Set to "--offline" to use the committed IPCA snapshot instead of the live API
+      FINBOT_BCB_FLAGS: ${FINBOT_BCB_FLAGS:-}
+    volumes:
+      - .:/opt/finbot/data-platform

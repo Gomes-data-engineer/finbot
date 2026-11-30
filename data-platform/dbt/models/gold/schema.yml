@@ -114,3 +114,16 @@ models:
         tests:
           - accepted_values:
               values: ['over_limit', 'near_limit', 'within_limit']
+
+  - name: mart_real_spending
+    description: "Monthly spending per user, nominal and restated in base-month reais using IPCA."
+    columns:
+      - name: user_id
+        tests: [not_null]
+      - name: month_start
+        tests: [not_null]
+      - name: real_expense_base_brl
+        tests: [not_null, non_negative_or_null]
+      - name: is_ipca_estimated
+        description: "True when IPCA for that month wasn't published yet (last known index reused)."
+        tests: [not_null]

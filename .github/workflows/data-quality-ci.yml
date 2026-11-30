@@ -41,6 +41,7 @@ jobs:
       - name: "Day 1: load the source as of 2026-09-30 and build everything from scratch"
         run: |
           python data-platform/ingestion/ingest_to_bronze.py --strategy full --source-as-of 2026-09-30T23:59:59
+          python data-platform/ingestion/ingest_bcb.py --offline
           cd data-platform/dbt && dbt build --profiles-dir . --full-refresh
 
       - name: "Day 2: incremental load into Bronze"
@@ -122,6 +123,7 @@ jobs:
         run: |
           python data-platform/ingestion/ingest_to_bronze.py --engine postgres --strategy full --source-as-of 2026-09-30T23:59:59
           python data-platform/ingestion/ingest_to_bronze.py --engine postgres
+          python data-platform/ingestion/ingest_bcb.py --engine postgres --offline
 
       - name: dbt build on Postgres (models, snapshots, tests)
         working-directory: data-platform/dbt
@@ -130,12 +132,55 @@ jobs:
           dbt build --profiles-dir . --target postgres
 
   # ---------------------------------------------------------------------------------
+  # Job 4: run the real Airflow 3 DAG end to end (in-process, SQLite metadata DB).
+  # Airflow and the data platform live in separate environments, as in production.
+  # ---------------------------------------------------------------------------------
+  airflow-dag:
+    name: Airflow 3 DAG (integrity tests + full DAG run)
+    runs-on: ubuntu-latest
+    env:
+      AIRFLOW_VERSION: '3.3.2'
+      AIRFLOW_HOME: /tmp/airflow
+      AIRFLOW__CORE__DAGS_FOLDER: ${{ github.workspace }}/data-platform/airflow/dags
+      AIRFLOW__CORE__LOAD_EXAMPLES: 'false'
+      FINBOT_HOME: ${{ github.workspace }}/data-platform
+      FINBOT_PYTHON: /tmp/finbot-venv/bin/python
+      FINBOT_DBT: /tmp/finbot-venv/bin/dbt
+      FINBOT_BCB_FLAGS: --offline
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Data platform virtualenv (dbt, pandas, duckdb ...)
+        run: |
+          python -m venv /tmp/finbot-venv
+          /tmp/finbot-venv/bin/pip install -q -r data-platform/requirements.txt
+
+      - name: Airflow (pinned with the official constraints file)
+        run: |
+          pip install -q "apache-airflow==${AIRFLOW_VERSION}" pytest             --constraint "https://raw.githubusercontent.com/apache/airflow/constraints-${AIRFLOW_VERSION}/constraints-3.12.txt"
+          airflow db migrate
+
+      - name: DAG integrity + alert tests
+        run: pytest data-platform/airflow/tests -v
+
+      - name: Run the whole DAG once (logical date 2026-11-29)
+        run: |
+          /tmp/finbot-venv/bin/python data-platform/seed/generate_synthetic_data.py --seed 42 --inject-defects
+          airflow dags test finbot_daily 2026-11-29 2>&1 | tee dag_test.log
+          grep -Eq "state=success|DagRunState.SUCCESS" dag_test.log || { echo "DAG run did not succeed"; exit 1; }
+
+  # ---------------------------------------------------------------------------------
   # Job 3: publish dbt docs (model catalog + lineage graph) to GitHub Pages.
   # Only after the quality gate passes, and only for pushes to main.
   # ---------------------------------------------------------------------------------
   dbt-docs:
     name: Publish dbt docs to GitHub Pages
-    needs: [duckdb-pipeline, postgres-pipeline]
+    needs: [duckdb-pipeline, postgres-pipeline, airflow-dag]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
@@ -161,6 +206,7 @@ jobs:
         run: |
           python data-platform/seed/generate_synthetic_data.py --seed 42 --inject-defects
           python data-platform/ingestion/ingest_to_bronze.py --strategy full
+          python data-platform/ingestion/ingest_bcb.py --offline
           python data-platform/qa/sql_reconciliation/run_sql_reconciliation.py --label defects_injected
           cd data-platform/dbt && dbt build --profiles-dir .
 

@@ -9,3 +9,4 @@ dbt-core>=1.8.0
 dbt-duckdb>=1.8.0
 playwright>=1.48.0
 dbt-postgres>=1.8.0
+requests>=2.32.0

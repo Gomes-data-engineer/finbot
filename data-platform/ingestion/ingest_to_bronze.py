@@ -351,6 +351,13 @@ def ingest(wh: Warehouse, mode: str, *, strategy: str = "auto",
     }
 
 
+def parse_utc(value: str) -> datetime:
+    """Accept '2026-09-30', '2026-09-30T23:59:59' (taken as UTC) or '...+00:00' (Airflow style)."""
+    ts = pd.Timestamp(value)
+    ts = ts.tz_localize("UTC") if ts.tzinfo is None else ts.tz_convert("UTC")
+    return ts.to_pydatetime()
+
+
 def open_warehouse(engine: str, db_path: Path = DEFAULT_DUCKDB_PATH) -> Warehouse:
     if engine == "duckdb":
         return DuckDBWarehouse(db_path)
@@ -364,8 +371,8 @@ def main() -> None:
     parser.add_argument("--db-path", type=Path, default=DEFAULT_DUCKDB_PATH)
     parser.add_argument("--strategy", choices=["auto", "full"], default="auto",
                         help="auto = incremental for event tables, snapshot for the rest; full = reset and reload")
-    parser.add_argument("--source-as-of", type=lambda s: pd.Timestamp(s, tz="UTC").to_pydatetime(),
-                        help="Simulate the source at an earlier moment (ISO date/time, UTC)")
+    parser.add_argument("--source-as-of", type=parse_utc,
+                        help="Simulate the source at an earlier moment (ISO date/time; naive = UTC)")
     args = parser.parse_args()
 
     wh = open_warehouse(args.engine, args.db_path)

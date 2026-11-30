@@ -67,3 +67,16 @@ models:
     columns:
       - name: payload_id
         tests: [unique, not_null]
+
+  - name: stg_bcb_ipca
+    description: "Monthly IPCA (% change) from Banco Central SGS series 433."
+    columns:
+      - name: month_start
+        tests: [unique, not_null]
+      - name: ipca_pct
+        tests: [not_null]
+
+  - name: stg_goals
+    columns:
+      - name: goal_id
+        tests: [unique, not_null]

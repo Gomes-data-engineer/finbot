@@ -28,11 +28,20 @@ def wh_con():
 
 
 def test_01_bronze_ingestion_completeness(wh_con):
-    """All 12 expected source tables must be logged as 'success' in meta.ingestion_state."""
-    df = wh_con.execute("SELECT source_table, rows_ingested, status FROM meta.ingestion_state;").fetchdf()
-    assert len(df) == 12, f"Expected 12 tables in meta.ingestion_state, found {len(df)}"
+    """Every expected source must be logged as 'success' and its Bronze table must hold data.
+
+    Note: `rows_ingested` is rows loaded by the LAST run. With incremental loading a rerun
+    correctly loads 0, so emptiness is checked on the Bronze tables themselves.
+    """
+    expected = {"usuarios", "categorias", "contas", "cartoes", "faturas", "parcelamentos", "transacoes",
+                "dividas", "metas", "insights_ia", "notificacoes", "raw_gemini_payloads"}
+    df = wh_con.execute("SELECT source_table, status FROM meta.ingestion_state;").fetchdf()
+    missing = expected - set(df["source_table"])
+    assert not missing, f"Sources never ingested: {sorted(missing)}"
     assert (df["status"] == "success").all(), "One or more Bronze tables failed ingestion"
-    assert (df["rows_ingested"] > 0).all(), "Empty Bronze table detected"
+    for table in expected:
+        n = wh_con.execute(f"SELECT COUNT(*) FROM bronze.{table};").fetchone()[0]
+        assert n > 0, f"Empty Bronze table: bronze.{table}"
 
 
 def test_02_bronze_to_silver_row_conservation(wh_con):
