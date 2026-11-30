@@ -17,7 +17,7 @@ flowchart LR
     E --> F["GOLD Layer (dbt)<br/>(Enforced Contract + Marts + DQ Scorecard)"]
     F --> G["Python / Pandas / pytest<br/>(Legacy-vs-Gold &amp; YAML Contract)"]
     F --> H["Playwright E2E<br/>(UI KPIs vs. Gold SQL)"]
-    F --> I["Parquet Lakehouse<br/>(PySpark / Databricks Validator)"]
+    F --> I["Parquet Lakehouse<br/>(PySpark Validator, local Spark in CI)"]
     G --> J["CI/CD Release Gate<br/>(GitHub Actions + Azure DevOps)"]
 ```
 
@@ -32,7 +32,7 @@ flowchart LR
 | **Medallion + dbt Tests** | `dbt Core` (14 models, 2 SCD2 snapshots, 56 tests, enforced contract, freshness SLAs) | **72/72 `dbt build` PASS**, **2/2 freshness PASS**, **Row Conservation Law** (`578 Bronze = 565 Silver + 13 Quarantine`) |
 | **Python QA Framework** | `pytest` + `pandas` + YAML Data Contract | **8/8 `pytest` PASS**, `0.00 BRL` variance on Legacy-vs-Gold cashflow reconciliation |
 | **E2E UI-to-Gold QA** | `Playwright` (headless Chromium/Edge) | **1/1 PASS** — scrapes rendered BI KPIs and reconciles against live `gold.*` SQL |
-| **Lakehouse Export** | Parquet (`bronze/`, `silver/`, `gold/`) + PySpark validator | **14 Parquet tables** exported + Databricks-ready `exceptAll` PySpark validation script |
+| **Lakehouse Export** | Parquet (`bronze/`, `silver/`, `gold/`) + PySpark validator | **14 Parquet tables** exported; PySpark validator (`exceptAll`, window functions) runs in CI on local Spark. *Not run on a Databricks cluster — the code is portable, but that has not been tested.* |
 | **CI/CD Quality Gates** | GitHub Actions + Azure DevOps YAML mirror | Blocks merges automatically on critical dbt/pytest failures |
 
 ---

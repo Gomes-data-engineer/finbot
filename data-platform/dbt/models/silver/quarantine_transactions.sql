@@ -29,7 +29,7 @@ SELECT
         WHEN t.natural_key_rn > 1 THEN 'duplicate_event'
         WHEN t.category_id IS NULL THEN 'null_category'
         WHEN t.description IS NULL OR t.description = '' THEN 'empty_description'
-        WHEN t.competence_date > DATE '2027-12-31' THEN 'invalid_future_date'
+        WHEN t.competence_date > DATE '{{ var("future_date_cutoff") }}' THEN 'invalid_future_date'
         WHEN t.invoice_id IS NOT NULL AND vi.invoice_id IS NULL THEN 'orphan_invoice_fk'
     END AS quarantine_reason
 FROM raw_tx t
@@ -38,5 +38,5 @@ WHERE t.natural_key_rn > 1
    OR t.category_id IS NULL
    OR t.description IS NULL
    OR t.description = ''
-   OR t.competence_date > DATE '2027-12-31'
+   OR t.competence_date > DATE '{{ var("future_date_cutoff") }}'
    OR (t.invoice_id IS NOT NULL AND vi.invoice_id IS NULL)

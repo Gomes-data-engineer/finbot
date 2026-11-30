@@ -23,3 +23,7 @@ models:
     gold:
       +schema: gold
       +materialized: table
+
+vars:
+  # Latest plausible competence date. Future installments are valid, anything beyond this is quarantined.
+  future_date_cutoff: '2027-12-31'

@@ -47,3 +47,15 @@ jobs:
       - name: Run Python QA Regression & Reconciliation Suite (pytest)
         run: |
           pytest data-platform/qa/python_framework/test_data_quality_suite.py -v
+
+      - name: Set up Java 17 (required by PySpark)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Export Parquet lakehouse & run PySpark validator (local Spark)
+        run: |
+          pip install "pyspark==3.5.3"
+          python data-platform/qa/pyspark_validation/export_lakehouse_parquet.py
+          python data-platform/qa/pyspark_validation/validate_lakehouse_pyspark.py

@@ -75,7 +75,7 @@ def gerar_dados_simulados():
     
     # 1. Usuários simulados
     usuarios = [
-        {"id_telegram": 111, "nome": "Vitor (Você)"},
+        {"id_telegram": 111, "nome": "Demo User"},
         {"id_telegram": 222, "nome": "Mariana (Compartilhado)"}
     ]
     
@@ -92,29 +92,29 @@ def gerar_dados_simulados():
     
     # 3. Transações simuladas
     transacoes = [
-        # Renda Vitor
-        {"id_usuario": 111, "usuarios": {"nome": "Vitor (Você)"}, "id_categoria": 6, "categorias": {"nome": "Renda", "meta_mensal": None}, "descricao": "Salário Principal", "valor": 5500.00, "data_competencia": mes_atual.isoformat(), "parcelado": False, "parcela_atual": None, "total_parcelas": None},
+        # Renda (Demo User)
+        {"id_usuario": 111, "usuarios": {"nome": "Demo User"}, "id_categoria": 6, "categorias": {"nome": "Renda", "meta_mensal": None}, "descricao": "Salário Principal", "valor": 5500.00, "data_competencia": mes_atual.isoformat(), "parcelado": False, "parcela_atual": None, "total_parcelas": None},
         # Renda Mariana
         {"id_usuario": 222, "usuarios": {"nome": "Mariana (Compartilhado)"}, "id_categoria": 6, "categorias": {"nome": "Renda", "meta_mensal": None}, "descricao": "Freelance Design", "valor": 2200.00, "data_competencia": mes_atual.isoformat(), "parcelado": False, "parcela_atual": None, "total_parcelas": None},
         
         # Aluguel (Fixas)
-        {"id_usuario": 111, "usuarios": {"nome": "Vitor (Você)"}, "id_categoria": 5, "categorias": {"nome": "Fixas", "meta_mensal": 1800.00}, "descricao": "Aluguel & Condomínio", "valor": -1500.00, "data_competencia": mes_atual.isoformat(), "parcelado": False, "parcela_atual": None, "total_parcelas": None},
+        {"id_usuario": 111, "usuarios": {"nome": "Demo User"}, "id_categoria": 5, "categorias": {"nome": "Fixas", "meta_mensal": 1800.00}, "descricao": "Aluguel & Condomínio", "valor": -1500.00, "data_competencia": mes_atual.isoformat(), "parcelado": False, "parcela_atual": None, "total_parcelas": None},
         # Energia (Fixas)
         {"id_usuario": 222, "usuarios": {"nome": "Mariana (Compartilhado)"}, "id_categoria": 5, "categorias": {"nome": "Fixas", "meta_mensal": 1800.00}, "descricao": "Conta de Energia", "valor": -180.00, "data_competencia": mes_atual.isoformat(), "parcelado": False, "parcela_atual": None, "total_parcelas": None},
         
-        # Alimentação Vitor
-        {"id_usuario": 111, "usuarios": {"nome": "Vitor (Você)"}, "id_categoria": 1, "categorias": {"nome": "Alimentação", "meta_mensal": 450.00}, "descricao": "Supermercado Carrefour", "valor": -320.50, "data_competencia": mes_atual.isoformat(), "parcelado": False, "parcela_atual": None, "total_parcelas": None},
-        {"id_usuario": 111, "usuarios": {"nome": "Vitor (Você)"}, "id_categoria": 1, "categorias": {"nome": "Alimentação", "meta_mensal": 450.00}, "descricao": "Jantar Outback", "valor": -145.00, "data_competencia": mes_atual.isoformat(), "parcelado": False, "parcela_atual": None, "total_parcelas": None},
+        # Alimentação (Demo User)
+        {"id_usuario": 111, "usuarios": {"nome": "Demo User"}, "id_categoria": 1, "categorias": {"nome": "Alimentação", "meta_mensal": 450.00}, "descricao": "Supermercado Carrefour", "valor": -320.50, "data_competencia": mes_atual.isoformat(), "parcelado": False, "parcela_atual": None, "total_parcelas": None},
+        {"id_usuario": 111, "usuarios": {"nome": "Demo User"}, "id_categoria": 1, "categorias": {"nome": "Alimentação", "meta_mensal": 450.00}, "descricao": "Jantar Outback", "valor": -145.00, "data_competencia": mes_atual.isoformat(), "parcelado": False, "parcela_atual": None, "total_parcelas": None},
         
         # Alimentação Mariana
         {"id_usuario": 222, "usuarios": {"nome": "Mariana (Compartilhado)"}, "id_categoria": 1, "categorias": {"nome": "Alimentação", "meta_mensal": 450.00}, "descricao": "Ifood Pizza", "valor": -78.90, "data_competencia": mes_atual.isoformat(), "parcelado": False, "parcela_atual": None, "total_parcelas": None},
         
         # Transporte (Uber/Combustível)
-        {"id_usuario": 111, "usuarios": {"nome": "Vitor (Você)"}, "id_categoria": 2, "categorias": {"nome": "Transporte", "meta_mensal": 200.00}, "descricao": "Posto Shell Gasolina", "valor": -120.00, "data_competencia": mes_atual.isoformat(), "parcelado": False, "parcela_atual": None, "total_parcelas": None},
+        {"id_usuario": 111, "usuarios": {"nome": "Demo User"}, "id_categoria": 2, "categorias": {"nome": "Transporte", "meta_mensal": 200.00}, "descricao": "Posto Shell Gasolina", "valor": -120.00, "data_competencia": mes_atual.isoformat(), "parcelado": False, "parcela_atual": None, "total_parcelas": None},
         {"id_usuario": 222, "usuarios": {"nome": "Mariana (Compartilhado)"}, "id_categoria": 2, "categorias": {"nome": "Transporte", "meta_mensal": 200.00}, "descricao": "Uber Centro", "valor": -35.20, "data_competencia": mes_atual.isoformat(), "parcelado": False, "parcela_atual": None, "total_parcelas": None},
         
         # Lazer
-        {"id_usuario": 111, "usuarios": {"nome": "Vitor (Você)"}, "id_categoria": 3, "categorias": {"nome": "Lazer", "meta_mensal": 300.00}, "descricao": "Ingressos Cinema", "valor": -60.00, "data_competencia": mes_atual.isoformat(), "parcelado": False, "parcela_atual": None, "total_parcelas": None},
+        {"id_usuario": 111, "usuarios": {"nome": "Demo User"}, "id_categoria": 3, "categorias": {"nome": "Lazer", "meta_mensal": 300.00}, "descricao": "Ingressos Cinema", "valor": -60.00, "data_competencia": mes_atual.isoformat(), "parcelado": False, "parcela_atual": None, "total_parcelas": None},
         {"id_usuario": 222, "usuarios": {"nome": "Mariana (Compartilhado)"}, "id_categoria": 3, "categorias": {"nome": "Lazer", "meta_mensal": 300.00}, "descricao": "Churrasco com Amigos", "valor": -110.00, "data_competencia": mes_atual.isoformat(), "parcelado": False, "parcela_atual": None, "total_parcelas": None},
     ]
     
@@ -129,7 +129,7 @@ def gerar_dados_simulados():
         
         transacoes.append({
             "id_usuario": 111,
-            "usuarios": {"nome": "Vitor (Você)"},
+            "usuarios": {"nome": "Demo User"},
             "id_categoria": 4,
             "categorias": {"nome": "Cartão", "meta_mensal": None},
             "descricao": f"Smart TV ({i}/4)",
@@ -164,9 +164,9 @@ def gerar_dados_simulados():
 
     # 4. Dívidas simuladas
     dividas = [
-        {"id": "div-1", "id_usuario": 111, "usuarios": {"nome": "Vitor (Você)"}, "credor": "Banco Itaú (Empréstimo)", "valor_total": 5000.00, "valor_pago": 1500.00, "status": "pendente"},
+        {"id": "div-1", "id_usuario": 111, "usuarios": {"nome": "Demo User"}, "credor": "Banco Itaú (Empréstimo)", "valor_total": 5000.00, "valor_pago": 1500.00, "status": "pendente"},
         {"id": "div-2", "id_usuario": 222, "usuarios": {"nome": "Mariana (Compartilhado)"}, "credor": "Carlos (Academia)", "valor_total": 120.00, "valor_pago": 120.00, "status": "pago"},
-        {"id": "div-3", "id_usuario": 111, "usuarios": {"nome": "Vitor (Você)"}, "credor": "Mãe (Conserto Carro)", "valor_total": 800.00, "valor_pago": 0.00, "status": "pendente"}
+        {"id": "div-3", "id_usuario": 111, "usuarios": {"nome": "Demo User"}, "credor": "Mãe (Conserto Carro)", "valor_total": 800.00, "valor_pago": 0.00, "status": "pendente"}
     ]
     
     return usuarios, categorias, transacoes, dividas

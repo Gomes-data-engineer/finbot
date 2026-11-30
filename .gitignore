@@ -41,3 +41,10 @@ data-platform/dbt/logs/
 data-platform/dbt/dbt_packages/
 data-platform/lakehouse/
 data-platform/qa/playwright_e2e/gold_dashboard.html
+
+# Internal notes (Portuguese, personal context) & local agent config — not for the public repo
+docs/
+CLAUDE.md
+
+# dbt local user id (generated per machine)
+data-platform/dbt/.user.yml

@@ -20,6 +20,10 @@ from pyspark.sql import DataFrame, SparkSession, Window
 from pyspark.sql import functions as F
 
 
+# Business rule shared with dbt (var `future_date_cutoff`): installments may be future-dated,
+# but nothing beyond this date is plausible. Keep both values in sync.
+FUTURE_DATE_CUTOFF = "2027-12-31"
+
 LAKEHOUSE_DIR = Path(__file__).resolve().parents[2] / "lakehouse"
 
 
@@ -50,11 +54,11 @@ def validate_gold_uniqueness_and_bounds(fct_tx: DataFrame) -> None:
     w = Window.partitionBy("transaction_id").orderBy(F.col("competence_date"))
     dup_cnt = fct_tx.withColumn("rn", F.row_number().over(w)).filter(F.col("rn") > 1).count()
     null_cats = fct_tx.filter(F.col("category_id").isNull() | F.col("category_name").isNull()).count()
-    future_cnt = fct_tx.filter(F.col("competence_date") > F.lit("2027-12-31")).count()
+    future_cnt = fct_tx.filter(F.col("competence_date") > F.lit(FUTURE_DATE_CUTOFF)).count()
 
     assert dup_cnt == 0, f"[FAIL] Found {dup_cnt} duplicate transaction_ids in Gold"
     assert null_cats == 0, f"[FAIL] Found {null_cats} null categories in Gold"
-    assert future_cnt == 0, f"[FAIL] Found {future_cnt} future-dated rows > 2027-12-31 in Gold"
+    assert future_cnt == 0, f"[FAIL] Found {future_cnt} rows dated after {FUTURE_DATE_CUTOFF} in Gold"
     print(f"[PASS] Gold Fact Integrity: 0 duplicates, 0 null categories, 0 future dates ({fct_tx.count()} rows)")
 
 

@@ -45,5 +45,5 @@ WHERE t.natural_key_rn = 1
   AND t.category_id IS NOT NULL
   AND t.description IS NOT NULL
   AND t.description <> ''
-  AND t.competence_date <= DATE '2027-12-31'
+  AND t.competence_date <= DATE '{{ var("future_date_cutoff") }}'
   AND (t.invoice_id IS NULL OR vi.invoice_id IS NOT NULL)
