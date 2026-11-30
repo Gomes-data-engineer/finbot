@@ -1,108 +1,117 @@
-# FinBot — Personal Finance App & Medallion Data Quality Engineering Platform
+# FinBot — Personal Finance App + Analytics Data Platform
 
-> **Personal Portfolio Project** combining a transactional personal-finance application (Telegram + Gemini AI + PostgreSQL/Supabase + FastAPI/Streamlit/Next.js) with an end-to-end **Medallion Analytics & Data Quality Engineering Platform** (`Bronze → Silver → Gold`, `dbt Core`, `SQL Reconciliation`, `pytest/Pandas`, `Playwright E2E`, `PySpark/Parquet`, and `CI/CD Quality Gates`).
+> **Personal portfolio project.** A transactional personal-finance app (Telegram bot + Gemini AI + Postgres/Supabase + FastAPI/Streamlit/Next.js) feeding a separate **analytics data platform**: Python ingestion → **Bronze / Silver / Gold (Medallion)** in **dbt Core** → BI, with data quality tests built in at every layer and enforced in CI.
 
-> **Privacy Note:** Zero real personal or financial data is stored in this repository. All analytics and QA pipelines run against **deterministic, PII-masked synthetic data** (`seed=42`).
+> **Privacy:** no real personal or financial data lives in this repository. Every pipeline runs on **deterministic synthetic data** (`seed=42`), with PII masked.
 
 ---
 
-## Architecture Overview
+## Why this project exists
+
+Apps store data in a shape that's good for *writing* (one row per action, normalized tables, values overwritten in place). Analysts need data in a shape that's good for *reading* (history kept, business rules applied, one trusted number per metric). This repo shows that gap being closed end to end:
+
+1. **Separate OLTP from analytics.** The app keeps its own database; analytics runs in its own warehouse, so dashboards never slow down or break the app.
+2. **Layered modelling (Medallion).** Bronze keeps raw copies, Silver cleans and types them, Gold holds business-ready facts, dimensions and marts.
+3. **Data quality as code.** Bad records are quarantined instead of silently dropped, and every layer is tested; CI blocks a merge when a critical test fails.
+4. **History of changing data.** Card limits and goals change over time; dbt snapshots (SCD Type 2) keep every version.
+
+---
+
+## Architecture
 
 ```mermaid
 flowchart LR
-    A["Synthetic OLTP &amp; Gemini AI<br/>(Seed 42 + PII Masking + Chaos Mode)"] --> B["Bronze Ingestion<br/>(Watermarks + Audit Metadata)"]
-    B --> C["BRONZE Layer<br/>(Immutable Raw + JSON Payloads)"]
-    C --> D["SQL Reconciliation Suite<br/>(9 Queries / 6 DQ Dimensions)"]
-    C --> E["SILVER Layer (dbt)<br/>(Deduplicated + SCD2 + Quarantine)"]
-    E --> F["GOLD Layer (dbt)<br/>(Enforced Contract + Marts + DQ Scorecard)"]
-    F --> G["Python / Pandas / pytest<br/>(Legacy-vs-Gold &amp; YAML Contract)"]
-    F --> H["Playwright E2E<br/>(UI KPIs vs. Gold SQL)"]
-    F --> I["Parquet Lakehouse<br/>(PySpark Validator, local Spark in CI)"]
-    G --> J["CI/CD Release Gate<br/>(GitHub Actions + Azure DevOps)"]
+    A["Synthetic app data<br/>(OLTP tables + Gemini JSON)"] --> B["Python ingestion<br/>(audit columns, batch id)"]
+    B --> C["BRONZE<br/>raw, immutable"]
+    C --> E["SILVER (dbt)<br/>typed, deduplicated,<br/>SCD2 snapshots"]
+    C --> Q["Quarantine (dbt)<br/>rejected rows + reason"]
+    E --> F["GOLD (dbt)<br/>facts, dimensions, marts<br/>(enforced contract)"]
+    F --> BI["Dashboard / BI"]
+    C -. checked by .-> R["SQL reconciliation<br/>(9 queries)"]
+    F -. checked by .-> P["pytest + Playwright<br/>+ PySpark"]
+    P --> CI["GitHub Actions gate"]
 ```
 
----
-
-## Verified Data Quality Metrics
-
-| Layer / Suite | Tooling | Verified Result |
+| Layer | What it holds | Example |
 |---|---|---|
-| **Synthetic Chaos Lab** | `Faker` + deterministic seed (`42`) | `874` clean rows / `887` chaos rows (**23 controlled defects** across all 6 DQ dimensions, 100% PII-masked) |
-| **SQL Reconciliation** | 9 complex SQL queries (window functions, anti-joins, aggregates, JSON drift) | **23/23 recall (100%)** on chaos dataset, **0 false positives** on clean baseline |
-| **Medallion + dbt Tests** | `dbt Core` (14 models, 2 SCD2 snapshots, 56 tests, enforced contract, freshness SLAs) | **72/72 `dbt build` PASS**, **2/2 freshness PASS**, **Row Conservation Law** (`578 Bronze = 565 Silver + 13 Quarantine`) |
-| **Python QA Framework** | `pytest` + `pandas` + YAML Data Contract | **8/8 `pytest` PASS**, `0.00 BRL` variance on Legacy-vs-Gold cashflow reconciliation |
-| **E2E UI-to-Gold QA** | `Playwright` (headless Chromium/Edge) | **1/1 PASS** — scrapes rendered BI KPIs and reconciles against live `gold.*` SQL |
-| **Lakehouse Export** | Parquet (`bronze/`, `silver/`, `gold/`) + PySpark validator | **14 Parquet tables** exported; PySpark validator (`exceptAll`, window functions) runs in CI on local Spark. *Not run on a Databricks cluster — the code is portable, but that has not been tested.* |
-| **CI/CD Quality Gates** | GitHub Actions + Azure DevOps YAML mirror | Blocks merges automatically on critical dbt/pytest failures |
+| **Bronze** | Exact copy of the source + `_ingested_at`, `_source`, `_batch_id` | `bronze.transacoes`, `bronze.raw_gemini_payloads` (JSON) |
+| **Silver** | Typed, deduplicated, English column names, invalid rows split out | `stg_transactions`, `quarantine_transactions`, `snap_cards` |
+| **Gold** | Star schema + marts for BI, with a dbt model contract | `fct_transactions`, `dim_cards`, `mart_monthly_cashflow` |
+
+Source tables are named in Portuguese (the app's language); from Silver onward everything is in English. The mapping is in [`SOURCE_TO_TARGET_MAPPING.md`](data-platform/qa/docs/SOURCE_TO_TARGET_MAPPING.md).
 
 ---
 
-## Repository Structure
+## Verified results
+
+Every number below is reproduced by CI on each push.
+
+| Area | Tooling | Result |
+|---|---|---|
+| Synthetic data | Faker, fixed seed | 874 clean rows; 887 rows in the "defects" variant with **23 planted defects** across 6 quality dimensions |
+| SQL reconciliation | 9 SQL queries (window functions, anti-joins, JSON checks) | Finds **23/23** planted defects, **0** false positives on clean data |
+| dbt | 14 models, 2 snapshots, 56 tests, source freshness | **72/72 `dbt build` pass**; row conservation `578 Bronze = 565 Silver + 13 Quarantine` |
+| Python tests | pytest + pandas + YAML data contract | **8/8 pass**; legacy SQL vs Gold cashflow differs by **0.00 BRL** |
+| UI test | Playwright | Reads KPIs from the rendered dashboard and matches them to Gold SQL |
+| Spark | Parquet export + PySpark validator | Runs in CI on **local Spark**. Not run on a Databricks cluster; the code is portable but that is untested |
+
+---
+
+## Repository layout
 
 ```text
 finbot/
-├── .github/workflows/data-quality-ci.yml    # Automated GitHub Actions CI Quality Gate
-├── data-platform/                           # Medallion Data Engineering & QA Platform
-│   ├── docker-compose.data.yml              # Isolated QA OLTP (5433) + Warehouse (5434) Postgres
-│   ├── seed/generate_synthetic_data.py      # Deterministic generator (clean + --inject-defects + PII mask)
-│   ├── ingestion/ingest_to_bronze.py        # Dual-engine (DuckDB / Postgres) watermark Bronze loader
-│   ├── dbt/                                 # dbt Medallion project (Silver, Gold, Quarantine, SCD2, 56 tests)
-│   ├── qa/
-│   │   ├── docs/                            # Test Plan, STTM, RCA Template, Gemini YAML Data Contract
-│   │   ├── sql_reconciliation/              # 9 SQL reconciliation queries + runner
-│   │   ├── python_framework/                # Reusable Pandas/YAML validators + pytest regression suite
-│   │   ├── playwright_e2e/                  # Gold BI Dashboard + Playwright UI-to-Gold E2E test
-│   │   └── pyspark_validation/              # Parquet lakehouse exporter + Databricks PySpark validator
-│   ├── ci/azure-pipelines.yml               # Enterprise Azure DevOps CI/CD mirror template
-│   └── presentations/                       # 5 interactive HTML phase walkthrough decks (charts + flowcharts)
-├── apps/                                    # Telegram Bot + Next.js Web UI
-├── services/                                # FastAPI Gateway + Celery Workers
-└── packages/database/schema_v2.sql          # Relational OLTP schema
+├── apps/, services/, packages/        # The app: Telegram bot, FastAPI, Celery workers, Next.js, OLTP schema
+├── .github/workflows/                 # CI quality gate
+└── data-platform/
+    ├── seed/                          # Synthetic data generator (clean + planted defects)
+    ├── ingestion/                     # Loads sources into Bronze (DuckDB or Postgres)
+    ├── dbt/                           # Silver + Gold models, snapshots, tests
+    ├── qa/                            # Data contract, SQL reconciliation, pytest, Playwright, PySpark
+    ├── docker-compose.data.yml        # Optional Postgres OLTP (5433) + warehouse (5434)
+    └── presentations/                 # Learning guide + phase walkthrough decks (open index.html)
 ```
 
 ---
 
-## Interactive Phase Walkthroughs (HTML Decks)
-
-Open any of these self-contained HTML decks in a browser to explore the flowcharts, live telemetry charts, and engineering decisions for each phase:
-
-1. `data-platform/presentations/phase1_qa_environment_and_bronze.html` — QA Lab, Synthetic Chaos & Bronze Layer
-2. `data-platform/presentations/phase2_qa_governance_and_sql_reconciliation.html` — Governance Docs & 100% SQL Reconciliation
-3. `data-platform/presentations/phase3_dbt_medallion_and_automated_tests.html` — dbt Medallion, Quarantine Pattern & 72/72 Build
-4. `data-platform/presentations/phase4_python_framework_and_cicd_gate.html` — Python/Pandas/pytest Framework & CI/CD Gates
-5. `data-platform/presentations/phase5_pyspark_playwright_and_showcase.html` — PySpark Lakehouse & Playwright E2E UI-to-Gold QA
-
----
-
-## Quickstart: Run the Full Data Quality Pipeline Locally
+## Run it locally
 
 ```bash
-# 1. Create virtual environment & install dependencies
 python -m venv data-platform/.venv
-# Windows PowerShell: .\data-platform\.venv\Scripts\Activate.ps1
-# Linux/Mac:          source data-platform/.venv/bin/activate
+# Windows: .\data-platform\.venv\Scripts\Activate.ps1   |   Linux/Mac: source data-platform/.venv/bin/activate
 pip install -r data-platform/requirements.txt
 
-# 2. Generate synthetic datasets (clean baseline + 23-defect chaos suite)
+# 1. Synthetic data (clean + with planted defects)
 python data-platform/seed/generate_synthetic_data.py --seed 42
 python data-platform/seed/generate_synthetic_data.py --seed 42 --inject-defects
 
-# 3. Load Bronze layer & run 9-query SQL reconciliation
+# 2. Load Bronze and run the SQL reconciliation suite
 python data-platform/ingestion/ingest_to_bronze.py --mode defects_injected --engine duckdb
 python data-platform/qa/sql_reconciliation/run_sql_reconciliation.py --label defects_injected
 
-# 4. Run dbt Source Freshness & full Medallion build (72 nodes)
-cd data-platform/dbt
-dbt source freshness --profiles-dir .
-dbt build --profiles-dir .
-cd ../..
+# 3. Build Silver + Gold and run every dbt test
+cd data-platform/dbt && dbt source freshness --profiles-dir . && dbt build --profiles-dir . && cd ../..
 
-# 5. Run Python/Pandas regression suite + Playwright E2E UI-to-Gold test
+# 4. Python and UI tests
 pytest data-platform/qa/python_framework/test_data_quality_suite.py -v
 pytest data-platform/qa/playwright_e2e/test_gold_dashboard_ui.py -v
 
-# 6. Export Medallion Parquet lakehouse (for PySpark / Databricks validation)
+# 5. Optional: Parquet export + PySpark validation (needs Java 17)
 python data-platform/qa/pyspark_validation/export_lakehouse_parquet.py
+python data-platform/qa/pyspark_validation/validate_lakehouse_pyspark.py
 ```
 
-*(Optional Docker mode: start isolated OLTP + Warehouse Postgres containers via `docker compose -f data-platform/docker-compose.data.yml up -d` and pass `--engine postgres` to `ingest_to_bronze.py`.)*
+Ingestion currently does a **full refresh** of Bronze on each run (it records the latest timestamp per table in `meta.ingestion_state`, but does not yet use it to load only new rows).
+
+---
+
+## Roadmap
+
+- [x] Medallion warehouse in dbt with tests, snapshots and quarantine
+- [x] CI gate (dbt, pytest, PySpark)
+- [ ] Incremental loading (watermark-based ingestion + incremental `fct_transactions`)
+- [ ] More Gold models: installments fact, date dimension, budget vs. actual
+- [ ] Postgres as a second dbt target, tested in CI
+- [ ] Published `dbt docs` (GitHub Pages)
+- [ ] Airflow DAG: daily schedule, retries, backfill, Telegram failure alert
+- [ ] Enrichment with Banco Central public data (IPCA inflation) → inflation-adjusted spending

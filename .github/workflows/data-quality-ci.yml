@@ -48,6 +48,10 @@ jobs:
         run: |
           pytest data-platform/qa/python_framework/test_data_quality_suite.py -v
 
+      - name: Run Playwright UI-to-Gold test (uses the runner's preinstalled Chrome)
+        run: |
+          pytest data-platform/qa/playwright_e2e/test_gold_dashboard_ui.py -v
+
       - name: Set up Java 17 (required by PySpark)
         uses: actions/setup-java@v4
         with:

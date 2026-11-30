@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>FinBot Learning Guide</title>
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #f7f7f5; --surface: #ffffff; --surface-2: #f0f0ed; --border: #e2e2de;
+    --text: #191919; --muted: #5c5c5c; --faint: #8a8a8a;
+    --accent: #257de0; --accent-soft: #e6f0fc;
+    --series-1: #257de0; --series-2: #f47230; --series-3: #00b894;
+    --good: #0a7d1f; --good-soft: #e5f4e7; --warn: #a16800; --warn-soft: #fdf3dc;
+    --bad: #c62828; --bad-soft: #fbe7e7; --todo: #8a8a8a;
+    --code-bg: #f2f2ef;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      color-scheme: dark;
+      --bg: #121212; --surface: #1b1b1b; --surface-2: #242424; --border: #333333;
+      --text: #efefef; --muted: #a8a8a8; --faint: #7a7a7a;
+      --accent: #5ea3f0; --accent-soft: #1a2a3d;
+      --series-1: #338ced; --series-2: #e76624; --series-3: #00a888;
+      --good: #4cc764; --good-soft: #17301c; --warn: #e0a83a; --warn-soft: #33290f;
+      --bad: #f06b6b; --bad-soft: #3a1818; --todo: #7a7a7a;
+      --code-bg: #232323;
+    }
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #121212; --surface: #1b1b1b; --surface-2: #242424; --border: #333333;
+    --text: #efefef; --muted: #a8a8a8; --faint: #7a7a7a;
+    --accent: #5ea3f0; --accent-soft: #1a2a3d;
+    --series-1: #338ced; --series-2: #e76624; --series-3: #00a888;
+    --good: #4cc764; --good-soft: #17301c; --warn: #e0a83a; --warn-soft: #33290f;
+    --bad: #f06b6b; --bad-soft: #3a1818; --todo: #7a7a7a;
+    --code-bg: #232323;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.65 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  a { color: var(--accent); }
+  code, pre { font-family: "Cascadia Code", Consolas, ui-monospace, monospace; font-size: 0.88em; }
+  code { background: var(--code-bg); padding: 0.1em 0.35em; border-radius: 4px; }
+  pre { background: var(--code-bg); border: 1px solid var(--border); border-radius: 8px; padding: 0.9rem 1rem; overflow-x: auto; line-height: 1.5; }
+  pre code { background: none; padding: 0; }
+
+  .layout { display: grid; grid-template-columns: 250px minmax(0, 1fr); max-width: 1200px; margin: 0 auto; }
+  nav.toc { position: sticky; top: 0; align-self: start; height: 100vh; overflow-y: auto; padding: 2rem 1rem 2rem 1.25rem; border-right: 1px solid var(--border); }
+  .toc h2 { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--faint); margin: 1.2rem 0 0.4rem; }
+  .toc a { display: block; color: var(--muted); text-decoration: none; padding: 0.22rem 0.5rem; border-radius: 6px; font-size: 0.9rem; }
+  .toc a:hover, .toc a.active { background: var(--surface-2); color: var(--text); }
+  .toc .brand { font-weight: 700; color: var(--text); font-size: 1rem; }
+  .theme-btn { margin-top: 1.5rem; background: var(--surface); border: 1px solid var(--border); color: var(--muted); border-radius: 6px; padding: 0.35rem 0.7rem; cursor: pointer; font: inherit; font-size: 0.85rem; }
+  main { padding: 2rem 2.5rem 6rem; min-width: 0; }
+  section { padding-top: 1.5rem; margin-bottom: 3rem; }
+  h1 { font-size: clamp(1.8rem, 4vw, 2.4rem); line-height: 1.2; margin: 0 0 0.5rem; }
+  h2.ch { font-size: 1.55rem; margin: 0 0 0.3rem; line-height: 1.25; }
+  h3 { font-size: 1.1rem; margin: 1.8rem 0 0.5rem; }
+  .eyebrow { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent); font-weight: 700; }
+  .lede { color: var(--muted); font-size: 1.05rem; max-width: 760px; }
+  p, li { max-width: 780px; }
+
+  /* Concept card: what / why / how / when / when not */
+  .concept { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; margin: 1.25rem 0; overflow: hidden; }
+  .concept > header { padding: 0.9rem 1.1rem; border-bottom: 1px solid var(--border); font-weight: 700; display: flex; gap: 0.6rem; align-items: baseline; flex-wrap: wrap; }
+  .concept > header small { font-weight: 400; color: var(--muted); }
+  .concept dl { margin: 0; display: grid; grid-template-columns: 130px 1fr; }
+  .concept dt, .concept dd { padding: 0.7rem 1.1rem; margin: 0; border-bottom: 1px solid var(--border); }
+  .concept dt { font-weight: 600; color: var(--muted); font-size: 0.9rem; background: var(--surface-2); }
+  .concept dl > :nth-last-child(-n+2) { border-bottom: none; }
+  .concept dd ul { margin: 0; padding-left: 1.1rem; }
+
+  .callout { border-left: 4px solid var(--accent); background: var(--accent-soft); padding: 0.8rem 1rem; border-radius: 0 8px 8px 0; margin: 1.2rem 0; max-width: 780px; }
+  .callout.warn { border-color: var(--warn); background: var(--warn-soft); }
+  .callout.good { border-color: var(--good); background: var(--good-soft); }
+  .callout strong:first-child { display: block; margin-bottom: 0.2rem; }
+
+  /* Flow diagrams (HTML, wraps to vertical on phones) */
+  .flow { display: flex; align-items: stretch; gap: 0; flex-wrap: wrap; margin: 1.2rem 0; }
+  .flow .node { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 0.7rem 0.85rem; min-width: 120px; flex: 1 1 120px; font-size: 0.9rem; }
+  .flow .node b { display: block; font-size: 0.95rem; }
+  .flow .node span { color: var(--muted); font-size: 0.82rem; }
+  .flow .node.done { border-top: 3px solid var(--good); }
+  .flow .node.todo { border-top: 3px dashed var(--todo); opacity: 0.8; }
+  .flow .arrow { align-self: center; color: var(--faint); padding: 0 0.35rem; font-size: 1.2rem; }
+  .legend-row { display: flex; gap: 1.2rem; flex-wrap: wrap; font-size: 0.85rem; color: var(--muted); }
+  .legend-row i { display: inline-block; width: 18px; height: 0; border-top: 3px solid var(--good); vertical-align: middle; margin-right: 0.35rem; }
+  .legend-row i.todo { border-top: 3px dashed var(--todo); }
+
+  /* Tables */
+  .tbl-wrap { overflow-x: auto; margin: 1rem 0; }
+  table { border-collapse: collapse; width: 100%; font-size: 0.92rem; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; }
+  th, td { text-align: left; padding: 0.55rem 0.75rem; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { background: var(--surface-2); font-weight: 600; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  tr.changed td { background: var(--warn-soft); }
+
+  /* Charts */
+  .chart { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 1rem 1.1rem 0.8rem; margin: 1.2rem 0; max-width: 780px; position: relative; }
+  .chart h4 { margin: 0 0 0.15rem; font-size: 1rem; }
+  .chart .sub { color: var(--muted); font-size: 0.85rem; margin: 0 0 0.8rem; }
+  .bars { display: grid; grid-template-columns: minmax(90px, max-content) 1fr; gap: 6px 10px; align-items: center; }
+  .bars .lbl { font-size: 0.86rem; color: var(--muted); text-align: right; }
+  .bars .track { position: relative; height: 22px; }
+  .bars .bar { height: 100%; background: var(--series-1); border-radius: 0 4px 4px 0; min-width: 2px; display: flex; align-items: center; }
+  .bars .val { position: absolute; top: 50%; transform: translateY(-50%); font-size: 0.82rem; color: var(--text); padding-left: 6px; font-variant-numeric: tabular-nums; }
+  .bars .hit { position: absolute; inset: -3px 0; cursor: default; }
+  .bars .row-hover .bar { filter: brightness(1.12); }
+  .stack { display: flex; height: 34px; gap: 2px; border-radius: 4px; overflow: hidden; }
+  .stack div { height: 100%; position: relative; }
+  .stack-legend { display: flex; gap: 1.2rem; flex-wrap: wrap; margin-top: 0.6rem; font-size: 0.86rem; color: var(--text); }
+  .stack-legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; background: var(--c); }
+  .tip { position: fixed; pointer-events: none; background: var(--text); color: var(--bg); padding: 0.35rem 0.6rem; border-radius: 6px; font-size: 0.82rem; opacity: 0; transition: opacity 0.1s; z-index: 50; max-width: 260px; }
+  .chart details { margin-top: 0.7rem; font-size: 0.85rem; }
+  .chart details summary { cursor: pointer; color: var(--muted); }
+
+  /* Status chips */
+  .chip { display: inline-block; font-size: 0.75rem; font-weight: 600; padding: 0.08rem 0.5rem; border-radius: 999px; }
+  .chip.done { background: var(--good-soft); color: var(--good); }
+  .chip.todo { background: var(--surface-2); color: var(--muted); }
+  .chip.new { background: var(--accent-soft); color: var(--accent); }
+
+  .timeline { list-style: none; padding: 0; margin: 1rem 0; border-left: 2px solid var(--border); }
+  .timeline li { padding: 0 0 1.2rem 1.1rem; position: relative; }
+  .timeline li::before { content: ""; position: absolute; left: -7px; top: 0.45rem; width: 12px; height: 12px; border-radius: 50%; background: var(--surface); border: 2px solid var(--good); }
+  .timeline li.todo::before { border-color: var(--todo); border-style: dashed; }
+
+  .deck-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 0.8rem; }
+  .deck-list a { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 0.8rem; text-decoration: none; color: var(--text); font-size: 0.9rem; }
+  .deck-list a small { display: block; color: var(--muted); }
+
+  @media (max-width: 860px) {
+    .layout { grid-template-columns: 1fr; }
+    nav.toc { position: static; height: auto; border-right: none; border-bottom: 1px solid var(--border); padding: 1rem 16px; }
+    .toc .links { display: flex; flex-wrap: wrap; gap: 0.2rem; }
+    .toc h2 { width: 100%; }
+    main { padding: 1.5rem 16px 4rem; }
+    .concept dl { grid-template-columns: 1fr; }
+    .concept dt { border-bottom: none; padding-bottom: 0.2rem; }
+    .flow { flex-direction: column; }
+    .flow .node { flex: none; }
+    .flow .arrow { transform: rotate(90deg); padding: 0.1rem 0; }
+  }
+</style>
+</head>
+<body>
+<div class="layout">
+  <nav class="toc" id="toc">
+    <div class="brand">FinBot Learning Guide</div>
+    <div class="links">
+      <h2>Start here</h2>
+      <a href="#big-picture">The big picture</a>
+      <a href="#oltp-vs-analytics">Why a separate warehouse</a>
+      <h2>Built so far</h2>
+      <a href="#medallion">Medallion layers</a>
+      <a href="#synthetic">Synthetic data &amp; planted defects</a>
+      <a href="#dq-dimensions">6 data quality dimensions</a>
+      <a href="#dbt">dbt: models &amp; tests</a>
+      <a href="#quarantine">Quarantine pattern</a>
+      <a href="#scd2">Snapshots (SCD Type 2)</a>
+      <a href="#test-layers">Where each test lives</a>
+      <a href="#ci">CI quality gate</a>
+      <h2>Journal</h2>
+      <a href="#changelog">What changed, step by step</a>
+      <a href="#roadmap">Roadmap</a>
+      <a href="#glossary">Glossary</a>
+      <a href="#decks">Original phase decks</a>
+    </div>
+    <button class="theme-btn" id="themeBtn" type="button">Toggle theme</button>
+  </nav>
+
+  <main>
+    <header>
+      <div class="eyebrow">Personal study guide</div>
+      <h1>How the FinBot data platform works, and why it is built this way</h1>
+      <p class="lede">Each chapter explains one idea the same way: <b>what</b> it is, <b>why</b> it exists, <b>how</b> this repo does it, <b>when</b> to use it, and <b>when not</b> to. Chapters are added as the project grows; the <a href="#changelog">journal</a> records what changed and what each step taught.</p>
+    </header>
+
+    <!-- ============ BIG PICTURE ============ -->
+    <section id="big-picture">
+      <div class="eyebrow">Chapter 1</div>
+      <h2 class="ch">The big picture</h2>
+      <p>Data travels from the app to a dashboard in stages. Each stage has one job, so when a number is wrong you can find the stage that broke it.</p>
+      <div class="flow" aria-label="Pipeline from app to dashboard">
+        <div class="node done"><b>App data</b><span>Telegram + Gemini → Postgres. Here: synthetic copy.</span></div>
+        <div class="arrow">→</div>
+        <div class="node done"><b>Ingestion</b><span>Python copies tables into Bronze</span></div>
+        <div class="arrow">→</div>
+        <div class="node done"><b>Bronze</b><span>raw, untouched</span></div>
+        <div class="arrow">→</div>
+        <div class="node done"><b>Silver</b><span>clean, typed, deduplicated</span></div>
+        <div class="arrow">→</div>
+        <div class="node done"><b>Gold</b><span>business tables for BI</span></div>
+        <div class="arrow">→</div>
+        <div class="node done"><b>Dashboard</b><span>reads Gold only</span></div>
+      </div>
+      <div class="flow" aria-label="Pieces still to build">
+        <div class="node todo"><b>Airflow</b><span>runs the whole chain every day</span></div>
+        <div class="arrow">+</div>
+        <div class="node todo"><b>Banco Central API</b><span>inflation data, a second source</span></div>
+        <div class="arrow">+</div>
+        <div class="node todo"><b>Incremental loads</b><span>copy only what changed</span></div>
+      </div>
+      <div class="legend-row"><span><i></i>built</span><span><i class="todo"></i>coming next</span></div>
+      <div class="callout"><strong>One sentence to remember</strong>The app's database is optimized for <em>writing</em> one transaction at a time; the warehouse is optimized for <em>reading</em> millions of rows to answer questions. Everything else in this guide follows from that difference.</div>
+    </section>
+
+    <!-- ============ OLTP vs ANALYTICS ============ -->
+    <section id="oltp-vs-analytics">
+      <div class="eyebrow">Chapter 2</div>
+      <h2 class="ch">Why a separate warehouse (OLTP vs. analytics)</h2>
+      <div class="tbl-wrap"><table>
+        <thead><tr><th></th><th>App database (OLTP)</th><th>Warehouse (analytics / OLAP)</th></tr></thead>
+        <tbody>
+          <tr><td><b>Typical question</b></td><td>"Save this R$ 45 lunch"</td><td>"How much did each user spend per category per month?"</td></tr>
+          <tr><td><b>Rows touched per query</b></td><td>1 to a few</td><td>Thousands to billions</td></tr>
+          <tr><td><b>History</b></td><td>Overwrites values (limit 2000 → 3000, old value gone)</td><td>Keeps every version</td></tr>
+          <tr><td><b>Shape</b></td><td>Normalized: many small linked tables</td><td>Star schema: facts + dimensions, easy to join</td></tr>
+          <tr><td><b>Who breaks if it's slow</b></td><td>Your users</td><td>An analyst waits a bit longer</td></tr>
+        </tbody>
+      </table></div>
+      <div class="concept">
+        <header>Separating OLTP from analytics</header>
+        <dl>
+          <dt>What</dt><dd>Copy app data into a second database built for analysis, instead of running reports on the app's own database.</dd>
+          <dt>Why</dt><dd><ul><li>Heavy reports would slow down the app.</li><li>The app throws away history; analytics needs it.</li><li>You can reshape and clean data without touching the app.</li></ul></dd>
+          <dt>How here</dt><dd>The app's schema is <code>packages/database/schema_v2.sql</code>. The warehouse is a separate DuckDB file (<code>warehouse_qa.duckdb</code>), or a separate Postgres container on port 5434.</dd>
+          <dt>When to use</dt><dd>As soon as more than one person asks questions of the data, or when reports need history.</dd>
+          <dt>When not</dt><dd>A tiny app with one simple report can query a read replica. A warehouse is extra infrastructure to maintain.</dd>
+        </dl>
+      </div>
+    </section>
+
+    <!-- ============ MEDALLION ============ -->
+    <section id="medallion">
+      <div class="eyebrow">Chapter 3 · <span class="chip done">built</span></div>
+      <h2 class="ch">Medallion layers: Bronze, Silver, Gold</h2>
+      <p>The same transaction passes through three layers. Here is an illustrative row's journey (values simplified):</p>
+      <div class="tbl-wrap"><table>
+        <thead><tr><th>Layer</th><th>What the row looks like</th><th>What changed</th></tr></thead>
+        <tbody>
+          <tr><td><b>Bronze</b><br><code>bronze.transacoes</code></td><td><code>id_categoria='3', descricao=' Mercado ', valor='-87.5', data_competencia='2026-10-04'</code> + <code>_batch_id</code>, <code>_ingested_at</code></td><td>Nothing. Exact copy plus "where/when did this come from" columns.</td></tr>
+          <tr><td><b>Silver</b><br><code>stg_transactions</code></td><td><code>category_id='3', description='Mercado', amount_brl=-87.50 (DECIMAL), competence_date=2026-10-04 (DATE)</code></td><td>Types fixed, spaces trimmed, English names, duplicates and invalid rows removed.</td></tr>
+          <tr><td><b>Gold</b><br><code>fct_transactions</code></td><td>Same row + <code>category_name='Alimentação'</code>, <code>competence_month=2026-10-01</code></td><td>Joined to dimensions, ready for a dashboard. Rolled up further in <code>mart_monthly_cashflow</code>.</td></tr>
+        </tbody>
+      </table></div>
+      <div class="concept">
+        <header>Medallion architecture <small>also called "multi-hop" or "layered" modelling</small></header>
+        <dl>
+          <dt>What</dt><dd>Three layers of tables: raw (Bronze), cleaned (Silver), business-ready (Gold).</dd>
+          <dt>Why</dt><dd><ul><li><b>Bronze</b> lets you replay everything if a later rule was wrong. You never lose the original.</li><li><b>Silver</b> fixes data once, so every Gold table inherits the same cleaning.</li><li><b>Gold</b> gives one trusted definition per metric, so two dashboards can't disagree.</li></ul></dd>
+          <dt>How here</dt><dd>Python writes Bronze. dbt builds Silver (<code>models/silver/</code>) and Gold (<code>models/gold/</code>). <code>generate_schema_name.sql</code> puts each layer in its own schema.</dd>
+          <dt>When to use</dt><dd>Almost always once you have more than one source or more than a couple of reports. It's the default in Databricks and in most dbt projects.</dd>
+          <dt>When not</dt><dd>Don't add layers for their own sake. If Silver would be an exact copy of Bronze, skip it. Some teams call the layers staging / intermediate / marts: same idea, different names.</dd>
+        </dl>
+      </div>
+    </section>
+
+    <!-- ============ SYNTHETIC ============ -->
+    <section id="synthetic">
+      <div class="eyebrow">Chapter 4 · <span class="chip done">built</span></div>
+      <h2 class="ch">Synthetic data and planted defects</h2>
+      <p>The real Supabase database holds real finances, so it never enters this repo. A script generates a fake but realistic copy instead, and can also produce a second version with <b>23 deliberate mistakes</b>. If the tests find exactly those 23, you know the tests work.</p>
+      <div class="chart" data-chart="defects">
+        <h4>Planted defects by quality dimension</h4>
+        <p class="sub">23 defects in the <code>--inject-defects</code> dataset · SQL reconciliation found all 23</p>
+        <div class="bars"></div>
+        <details><summary>Show as table</summary><div class="tbl"></div></details>
+      </div>
+      <div class="concept">
+        <header>Fault injection ("planting bugs on purpose")</header>
+        <dl>
+          <dt>What</dt><dd>Generate a clean dataset, then a copy where specific, known rows are broken (a duplicate, a null category, a 2035 date…).</dd>
+          <dt>Why</dt><dd>A test that has never failed might not work. Planting known defects proves each test catches what it claims. It also proves the tests don't fire on clean data (0 false positives).</dd>
+          <dt>How here</dt><dd><code>seed/generate_synthetic_data.py --seed 42 [--inject-defects]</code>. The fixed seed means the same "random" data every run, so results are reproducible in CI.</dd>
+          <dt>When to use</dt><dd>When you build a test suite and want evidence it works. It's also great in interviews: "how do you know your tests work?"</dd>
+          <dt>When not</dt><dd>It doesn't replace monitoring real data. Real data breaks in ways you didn't imagine.</dd>
+        </dl>
+      </div>
+    </section>
+
+    <!-- ============ DQ DIMENSIONS ============ -->
+    <section id="dq-dimensions">
+      <div class="eyebrow">Chapter 5 · <span class="chip done">built</span></div>
+      <h2 class="ch">The 6 data quality dimensions</h2>
+      <p>"Is the data good?" is too vague to test. Splitting it into six questions makes each one testable:</p>
+      <div class="tbl-wrap"><table>
+        <thead><tr><th>Dimension</th><th>Plain question</th><th>FinBot example</th><th>Typical test</th></tr></thead>
+        <tbody>
+          <tr><td><b>Uniqueness</b></td><td>Is anything counted twice?</td><td>The same Telegram message saved twice</td><td><code>unique</code>, <code>ROW_NUMBER()</code> over a natural key</td></tr>
+          <tr><td><b>Completeness</b></td><td>Is anything missing?</td><td>Transaction without a category</td><td><code>not_null</code>, not blank</td></tr>
+          <tr><td><b>Accuracy</b></td><td>Do the totals add up?</td><td>Installments don't sum to the purchase total</td><td>Compare a total to <code>SUM()</code> of its parts</td></tr>
+          <tr><td><b>Consistency</b></td><td>Do the links point to real things?</td><td>Transaction points to an invoice that doesn't exist</td><td><code>relationships</code>, anti-join</td></tr>
+          <tr><td><b>Validity</b></td><td>Are values allowed?</td><td>Negative card limit; date in 2035</td><td><code>accepted_values</code>, ranges, JSON contract</td></tr>
+          <tr><td><b>Timeliness</b></td><td>Is it fresh enough?</td><td>Expense logged 20 days late</td><td><code>dbt source freshness</code>, lag checks</td></tr>
+        </tbody>
+      </table></div>
+      <div class="callout"><strong>Interview tip</strong>When someone asks "how do you ensure data quality?", answer by dimension: "uniqueness with unique tests on natural keys, completeness with not_null, accuracy by reconciling totals…". It sounds structured because it is.</div>
+    </section>
+
+    <!-- ============ DBT ============ -->
+    <section id="dbt">
+      <div class="eyebrow">Chapter 6 · <span class="chip done">built</span></div>
+      <h2 class="ch">dbt: models and tests</h2>
+      <p>dbt lets you write each table as a <code>SELECT</code> statement. dbt works out the order to build them in (from <code>ref()</code>), creates the tables, and runs the tests.</p>
+<pre><code>-- models/gold/mart_monthly_cashflow.sql   (the whole file)
+SELECT user_id, competence_month,
+       SUM(CASE WHEN transaction_type = 'income'  THEN amount_brl ELSE 0 END)      AS total_income_brl,
+       SUM(CASE WHEN transaction_type = 'expense' THEN ABS(amount_brl) ELSE 0 END) AS total_expense_brl
+FROM {{ ref('fct_transactions') }}      -- ref() = "build fct_transactions first"
+GROUP BY user_id, competence_month</code></pre>
+      <div class="chart" data-chart="tests">
+        <h4>The 56 dbt tests, by type</h4>
+        <p class="sub">Generic tests are one line of YAML each; singular tests are custom SQL files in <code>tests/</code></p>
+        <div class="bars"></div>
+        <details><summary>Show as table</summary><div class="tbl"></div></details>
+      </div>
+      <div class="concept">
+        <header>dbt (data build tool)</header>
+        <dl>
+          <dt>What</dt><dd>A tool that turns a folder of SQL <code>SELECT</code> files into tables in your warehouse, in the right order, with tests and documentation.</dd>
+          <dt>Why</dt><dd><ul><li>SQL lives in Git with code review, instead of in a BI tool.</li><li><code>ref()</code> builds a dependency graph, so you never run scripts in the wrong order.</li><li>Tests sit next to models: a test is one line of YAML.</li></ul></dd>
+          <dt>How here</dt><dd><code>dbt build</code> runs 14 models, 2 snapshots and 56 tests (72 steps). Gold models have an <b>enforced contract</b>: if a column's name or type changes, the build fails before anything downstream breaks.</dd>
+          <dt>When to use</dt><dd>Any SQL-based warehouse transformation: Postgres, DuckDB, Snowflake, BigQuery, Databricks.</dd>
+          <dt>When not</dt><dd>dbt only transforms data that's already in the warehouse. It doesn't extract from APIs or schedule itself. That's what ingestion scripts and Airflow are for.</dd>
+        </dl>
+      </div>
+      <h3>Generic vs. singular tests</h3>
+<pre><code># Generic test: YAML in models/gold/schema.yml
+- name: transaction_id
+  tests: [unique, not_null]
+
+-- Singular test: tests/assert_gold_cashflow_matches_fct_transactions.sql
+-- Rule: a dbt test passes when the query returns ZERO rows.
+SELECT ... WHERE mart_total &lt;&gt; fact_total</code></pre>
+    </section>
+
+    <!-- ============ QUARANTINE ============ -->
+    <section id="quarantine">
+      <div class="eyebrow">Chapter 7 · <span class="chip done">built</span></div>
+      <h2 class="ch">The quarantine pattern</h2>
+      <p>When a row breaks a rule, the pipeline doesn't delete it silently. It moves the row to a quarantine table with a reason. Then one simple check proves no row was lost: <b>Bronze = Silver + Quarantine</b>.</p>
+      <div class="chart" data-chart="conservation">
+        <h4>Where Bronze's 578 transactions end up</h4>
+        <p class="sub">Defects dataset · every row accounted for</p>
+        <div class="stack"></div>
+        <div class="stack-legend"></div>
+      </div>
+      <div class="chart" data-chart="quarantine">
+        <h4>Why the 13 rows were quarantined</h4>
+        <p class="sub"><code>silver.quarantine_transactions.quarantine_reason</code></p>
+        <div class="bars"></div>
+        <details><summary>Show as table</summary><div class="tbl"></div></details>
+      </div>
+      <div class="concept">
+        <header>Quarantine + row conservation</header>
+        <dl>
+          <dt>What</dt><dd>Split each batch into "good" (goes on to Silver) and "bad" (goes to quarantine with <code>quarantine_reason</code>). Then check that the counts add up.</dd>
+          <dt>Why</dt><dd><ul><li>Silently dropping rows hides money. In finance, a missing R$ 500 is a bug, not a cleanup.</li><li>Someone can review the quarantine, fix the source, and reprocess.</li><li>The conservation check catches logic bugs where a row ends up in neither table, or in both.</li></ul></dd>
+          <dt>How here</dt><dd><code>stg_transactions</code> keeps the valid rows; <code>quarantine_transactions</code> uses the same rules, inverted. <code>tests/assert_bronze_partition_conservation.sql</code> checks <code>578 = 565 + 13</code>.</dd>
+          <dt>When to use</dt><dd>Money, compliance, or any data where "where did it go?" must have an answer.</dd>
+          <dt>When not</dt><dd>Clickstream or logs where losing 0.01% doesn't matter. A simple filter is enough there.</dd>
+        </dl>
+      </div>
+      <div class="callout warn"><strong>A trap fixed in step 1</strong>The "latest plausible date" rule (<code>2027-12-31</code>) was typed in four different files. If someone changed one and not the others, Silver and Quarantine would disagree and conservation would break. It's now one dbt variable, <code>future_date_cutoff</code>, in <code>dbt_project.yml</code>. Why not just use "today"? Because future <b>installments</b> are legitimate: a 10x purchase has 9 future-dated rows.</div>
+    </section>
+
+    <!-- ============ SCD2 ============ -->
+    <section id="scd2">
+      <div class="eyebrow">Chapter 8 · <span class="chip done">built</span></div>
+      <h2 class="ch">Snapshots: keeping history (SCD Type 2)</h2>
+      <p>The app overwrites a card's limit when it changes. A dbt snapshot notices the change and keeps <b>both</b> versions, each with a validity period (illustrative example):</p>
+      <div class="tbl-wrap"><table>
+        <thead><tr><th>card id</th><th class="num">limit</th><th>dbt_valid_from</th><th>dbt_valid_to</th><th>meaning</th></tr></thead>
+        <tbody>
+          <tr><td>c-01</td><td class="num">2,000</td><td>2026-06-01</td><td>2026-09-15</td><td>old version, closed</td></tr>
+          <tr class="changed"><td>c-01</td><td class="num">3,000</td><td>2026-09-15</td><td><i>null</i></td><td>current version (<code>valid_to</code> is null)</td></tr>
+        </tbody>
+      </table></div>
+      <div class="concept">
+        <header>Slowly Changing Dimension, Type 2</header>
+        <dl>
+          <dt>What</dt><dd>Instead of updating a row, close the old version and insert a new one, so the table holds the full history.</dd>
+          <dt>Why</dt><dd>To answer "what was true then?" For example: "was this purchase over the limit <em>at the time</em>?" With only the current value, you'd compare a June purchase to the September limit.</dd>
+          <dt>How here</dt><dd><code>snapshots/snap_cards.sql</code> uses <code>strategy='check'</code> on <code>limite, dia_fechamento, dia_vencimento, nome</code>, because the app has no <code>updated_at</code> column. <code>snap_goals</code> does the same for goals.</dd>
+          <dt>When to use</dt><dd>Attributes that change rarely and whose history matters: limits, prices, a customer's plan, an employee's department.</dd>
+          <dt>When not</dt><dd>Facts (transactions) are events, not states, so you append them instead. For fast-changing values, a snapshot table explodes in size. Type 1 (just overwrite) is fine when history doesn't matter.</dd>
+        </dl>
+      </div>
+      <div class="callout"><strong><code>check</code> vs. <code>timestamp</code> strategy</strong><code>timestamp</code> is cheaper: dbt compares one <code>updated_at</code> column. <code>check</code> compares every listed column and works when the source has no reliable timestamp, which is the case here.</div>
+    </section>
+
+    <!-- ============ TEST LAYERS ============ -->
+    <section id="test-layers">
+      <div class="eyebrow">Chapter 9 · <span class="chip done">built</span></div>
+      <h2 class="ch">Where each test lives, and why there are five kinds</h2>
+      <p>Each tool checks something the others can't see. Together they cover the path from raw row to pixel on screen.</p>
+      <div class="flow">
+        <div class="node done"><b>SQL reconciliation</b><span>on Bronze: "are the defects there?" 9 queries</span></div>
+        <div class="arrow">→</div>
+        <div class="node done"><b>dbt tests</b><span>on Silver/Gold: rules per column &amp; table. 56 tests</span></div>
+        <div class="arrow">→</div>
+        <div class="node done"><b>pytest + pandas</b><span>old SQL vs. new Gold: same numbers? 8 tests</span></div>
+        <div class="arrow">→</div>
+        <div class="node done"><b>Playwright</b><span>the dashboard shows what Gold says? 1 test</span></div>
+        <div class="arrow">→</div>
+        <div class="node done"><b>PySpark</b><span>same checks on Parquet files with Spark</span></div>
+      </div>
+      <div class="tbl-wrap"><table>
+        <thead><tr><th>Tool</th><th>Catches</th><th>Use it when</th><th>Don't use it for</th></tr></thead>
+        <tbody>
+          <tr><td><b>SQL reconciliation</b></td><td>Defects in raw data before any modelling</td><td>Profiling a new source; auditing</td><td>Rules you could write as dbt tests (put them in dbt)</td></tr>
+          <tr><td><b>dbt tests</b></td><td>Broken keys, nulls, bad values, broken totals</td><td>Every model, by default</td><td>Comparing to systems outside the warehouse</td></tr>
+          <tr><td><b>pytest + pandas</b></td><td>Regression against a legacy report; contract checks on JSON</td><td>Migrating from an old system; non-SQL logic</td><td>Simple column rules (dbt does those more cheaply)</td></tr>
+          <tr><td><b>Playwright</b></td><td>The UI shows a different number than the data (rounding, wrong filter)</td><td>A few critical KPIs on a dashboard</td><td>Testing data logic (slow and brittle)</td></tr>
+          <tr><td><b>PySpark</b></td><td>Same checks at scale, on files instead of a database</td><td>Lakehouse / Databricks setups; big volumes</td><td>Hundreds of rows. Here it's for practice; plain SQL is faster at this size.</td></tr>
+        </tbody>
+      </table></div>
+      <div class="callout warn"><strong>Being honest about Spark</strong>The PySpark validator runs in CI on <b>local Spark</b> (one machine). It has never run on a Databricks cluster. Say exactly that in interviews: "the code is portable; I've run it on local Spark."</div>
+    </section>
+
+    <!-- ============ CI ============ -->
+    <section id="ci">
+      <div class="eyebrow">Chapter 10 · <span class="chip done">built</span></div>
+      <h2 class="ch">The CI quality gate</h2>
+      <p>On every push to <code>main</code>, GitHub Actions rebuilds everything from scratch on a clean machine. If any critical step fails, the run turns red and a pull request can't be merged.</p>
+      <div class="flow">
+        <div class="node done"><b>1. Generate</b><span>synthetic data, seed 42</span></div>
+        <div class="arrow">→</div>
+        <div class="node done"><b>2. Ingest</b><span>Bronze + SQL checks</span></div>
+        <div class="arrow">→</div>
+        <div class="node done"><b>3. dbt</b><span>freshness + build (72)</span></div>
+        <div class="arrow">→</div>
+        <div class="node done"><b>4. pytest</b><span>regression (8)</span></div>
+        <div class="arrow">→</div>
+        <div class="node done"><b>5. Playwright</b><span>UI vs Gold <span class="chip new">step 1</span></span></div>
+        <div class="arrow">→</div>
+        <div class="node done"><b>6. PySpark</b><span>Java 17 + Spark <span class="chip new">step 1</span></span></div>
+      </div>
+      <div class="concept">
+        <header>CI (continuous integration) for data</header>
+        <dl>
+          <dt>What</dt><dd>A script that runs automatically on every change and fails loudly if something breaks.</dd>
+          <dt>Why</dt><dd>"It works on my machine" isn't proof. A clean machine proves the project rebuilds from the repo alone, and stops bad changes before they reach production tables.</dd>
+          <dt>How here</dt><dd><code>.github/workflows/data-quality-ci.yml</code>. There's also an Azure DevOps version in <code>data-platform/ci/</code>, because some companies use it. It's a template and isn't run.</dd>
+          <dt>When to use</dt><dd>From day one. It's cheapest to add while the project is small.</dd>
+          <dt>When not</dt><dd>CI tests your <em>code</em> against fake data. It doesn't watch the real daily data. That's monitoring, which comes with Airflow later.</dd>
+        </dl>
+      </div>
+      <div class="callout good"><strong>Lesson from step 1</strong>Before step 1, the README claimed Playwright and PySpark results that CI never ran. A claim only counts if a machine reproduces it. Now both run on every push.</div>
+    </section>
+
+    <!-- ============ CHANGELOG ============ -->
+    <section id="changelog">
+      <div class="eyebrow">Journal</div>
+      <h2 class="ch">What changed, step by step</h2>
+      <ul class="timeline">
+        <li><b>Phases 1–5 (Nov 2026):</b> synthetic data, Bronze ingestion, SQL reconciliation, dbt Medallion, pytest, Playwright, PySpark, CI. See the <a href="#decks">original decks</a>.</li>
+        <li><b>Step 1: Cleanup &amp; publish</b> <span class="chip done">done</span>
+          <ul>
+            <li>Pushed the 5 phases to GitHub. Until then the public repo didn't show any of this.</li>
+            <li>Replaced a real name in the demo data with "Demo User". Internal notes are git-ignored.</li>
+            <li>CI now also runs Playwright and PySpark, so every README number is reproduced.</li>
+            <li>The repeated <code>2027-12-31</code> rule became one dbt <code>var</code>.</li>
+          </ul>
+          <i>Lesson:</i> a magic number in more than one place will drift. Name it once.</li>
+        <li><b>Step 2: README reframe</b> <span class="chip done">done</span>
+          <ul><li>The story now leads with the platform (app → warehouse → analytics) and treats data quality as one strength within it. That fits an Analytics/Data Engineer profile.</li>
+          <li>Corrected one claim: ingestion is a full refresh today, not watermark-incremental.</li></ul></li>
+        <li class="todo"><b>Step 3: Incremental loads, new Gold models, Postgres target, dbt docs</b></li>
+        <li class="todo"><b>Step 4: Airflow + Banco Central + Telegram alerts</b></li>
+        <li class="todo"><b>Step 5: Portfolio update</b></li>
+      </ul>
+    </section>
+
+    <!-- ============ ROADMAP ============ -->
+    <section id="roadmap">
+      <div class="eyebrow">Roadmap</div>
+      <h2 class="ch">What's next, and what you'll learn from it</h2>
+      <div class="tbl-wrap"><table>
+        <thead><tr><th>Next piece</th><th>Concept you'll learn</th><th>Status</th></tr></thead>
+        <tbody>
+          <tr><td>Watermark ingestion + incremental <code>fct_transactions</code></td><td>Incremental loading, idempotency, backfills</td><td><span class="chip todo">next</span></td></tr>
+          <tr><td><code>fct_installments</code>, <code>dim_date</code>, budget vs. actual</td><td>Star schema, grain, conformed dimensions</td><td><span class="chip todo">next</span></td></tr>
+          <tr><td>Postgres dbt target in CI</td><td>Cross-database SQL, adapters</td><td><span class="chip todo">next</span></td></tr>
+          <tr><td>Published <code>dbt docs</code></td><td>Lineage graphs, documentation as code</td><td><span class="chip todo">next</span></td></tr>
+          <tr><td>Airflow DAG</td><td>Orchestration, retries, catchup/backfill, alerting</td><td><span class="chip todo">later</span></td></tr>
+          <tr><td>Banco Central IPCA</td><td>API ingestion, enrichment, real vs. nominal values</td><td><span class="chip todo">later</span></td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <!-- ============ GLOSSARY ============ -->
+    <section id="glossary">
+      <div class="eyebrow">Reference</div>
+      <h2 class="ch">Glossary</h2>
+      <div class="tbl-wrap"><table>
+        <tbody>
+          <tr><td><b>OLTP</b></td><td>Online Transaction Processing: the app's database, many small writes.</td></tr>
+          <tr><td><b>OLAP</b></td><td>Online Analytical Processing: the warehouse, big reads and aggregations.</td></tr>
+          <tr><td><b>Grain</b></td><td>What one row means. <code>fct_transactions</code>: one row per transaction. <code>mart_monthly_cashflow</code>: one row per user per month.</td></tr>
+          <tr><td><b>Fact / Dimension</b></td><td>Fact = events with numbers (transactions). Dimension = descriptions you filter or group by (category, card, user).</td></tr>
+          <tr><td><b>Natural key</b></td><td>What makes a record unique in the real world (user + description + amount + date + time), as opposed to a database id.</td></tr>
+          <tr><td><b>Idempotent</b></td><td>Running it twice gives the same result as running it once. Essential for safe retries.</td></tr>
+          <tr><td><b>Watermark</b></td><td>"The latest timestamp I already loaded." The next run loads only rows newer than it.</td></tr>
+          <tr><td><b>Data contract</b></td><td>A written, testable promise about columns and types (the Gold contract; the Gemini JSON contract).</td></tr>
+          <tr><td><b>Source freshness</b></td><td>dbt check that fails if the newest source row is older than a threshold (24h warn / 48h error here).</td></tr>
+          <tr><td><b>Seed (random)</b></td><td>A fixed starting number so "random" data is the same every run. Not the same as a <code>dbt seed</code> (a CSV loaded by dbt).</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <!-- ============ DECKS ============ -->
+    <section id="decks">
+      <div class="eyebrow">Archive</div>
+      <h2 class="ch">Original phase decks</h2>
+      <p>The original slide walkthroughs from phases 1–5. This guide replaces them as the main study material, but they're still useful as a record of how each phase was presented.</p>
+      <div class="deck-list">
+        <a href="phase1_qa_environment_and_bronze.html">Phase 1<small>Synthetic data &amp; Bronze</small></a>
+        <a href="phase2_qa_governance_and_sql_reconciliation.html">Phase 2<small>Governance docs &amp; SQL reconciliation</small></a>
+        <a href="phase3_dbt_medallion_and_automated_tests.html">Phase 3<small>dbt Medallion &amp; tests</small></a>
+        <a href="phase4_python_framework_and_cicd_gate.html">Phase 4<small>pytest framework &amp; CI</small></a>
+        <a href="phase5_pyspark_playwright_and_showcase.html">Phase 5<small>PySpark &amp; Playwright</small></a>
+      </div>
+    </section>
+  </main>
+</div>
+<div class="tip" id="tip" role="tooltip"></div>
+
+<script>
+  // ---- Data (all values reproduced from the pipeline; see README) ----
+  const DATA = {
+    defects: { unit: "defects", rows: [
+      ["Completeness", 5], ["Validity", 5], ["Uniqueness", 4], ["Accuracy", 4], ["Consistency", 3], ["Timeliness", 2] ] },
+    tests: { unit: "tests", rows: [
+      ["not_null", 26], ["unique", 12], ["relationships", 4], ["not_blank_string", 4], ["accepted_values", 4], ["non_negative_or_null", 3], ["singular (custom SQL)", 3] ] },
+    quarantine: { unit: "rows", rows: [
+      ["duplicate_event", 4], ["null_category", 3], ["orphan_invoice_fk", 3], ["empty_description", 2], ["invalid_future_date", 1] ] },
+  };
+
+  const tip = document.getElementById("tip");
+  function showTip(e, text) { tip.textContent = text; tip.style.opacity = 1; moveTip(e); }
+  function moveTip(e) {
+    const x = Math.min(e.clientX + 14, window.innerWidth - tip.offsetWidth - 8);
+    tip.style.left = x + "px"; tip.style.top = (e.clientY + 14) + "px";
+  }
+  function hideTip() { tip.style.opacity = 0; }
+
+  function renderBars(el, { unit, rows }) {
+    const max = Math.max(...rows.map(r => r[1]));
+    const total = rows.reduce((s, r) => s + r[1], 0);
+    const bars = el.querySelector(".bars");
+    rows.forEach(([label, v]) => {
+      const lbl = document.createElement("div"); lbl.className = "lbl"; lbl.textContent = label;
+      const track = document.createElement("div"); track.className = "track";
+      const pct = (v / max) * 88;
+      track.innerHTML = `<div class="bar" style="width:${pct}%"></div><span class="val" style="left:${pct}%">${v}</span><div class="hit"></div>`;
+      const text = `${label}: ${v} ${unit} (${Math.round(v / total * 100)}% of ${total})`;
+      const hit = track.querySelector(".hit");
+      hit.addEventListener("mouseenter", e => { track.classList.add("row-hover"); showTip(e, text); });
+      hit.addEventListener("mousemove", moveTip);
+      hit.addEventListener("mouseleave", () => { track.classList.remove("row-hover"); hideTip(); });
+      bars.append(lbl, track);
+    });
+    const tbl = el.querySelector(".tbl");
+    if (tbl) tbl.innerHTML = `<div class="tbl-wrap"><table><thead><tr><th>Item</th><th class="num">${unit}</th></tr></thead><tbody>${
+      rows.map(([l, v]) => `<tr><td>${l}</td><td class="num">${v}</td></tr>`).join("")}<tr><td><b>Total</b></td><td class="num"><b>${total}</b></td></tr></tbody></table></div>`;
+  }
+
+  function renderConservation(el) {
+    const parts = [["Silver (clean)", 565, "var(--series-1)"], ["Quarantine", 13, "var(--series-2)"]];
+    const total = 578;
+    const stack = el.querySelector(".stack"), legend = el.querySelector(".stack-legend");
+    parts.forEach(([name, v, c]) => {
+      const seg = document.createElement("div");
+      seg.style.width = (v / total * 100) + "%"; seg.style.background = c; seg.style.minWidth = "4px";
+      const text = `${name}: ${v} of ${total} Bronze rows (${(v / total * 100).toFixed(1)}%)`;
+      seg.addEventListener("mouseenter", e => showTip(e, text));
+      seg.addEventListener("mousemove", moveTip);
+      seg.addEventListener("mouseleave", hideTip);
+      stack.append(seg);
+      const s = document.createElement("span"); s.style.setProperty("--c", c); s.textContent = `${name}: ${v}`;
+      legend.append(s);
+    });
+    const t = document.createElement("span"); t.style.setProperty("--c", "transparent"); t.innerHTML = `<b>= ${total} Bronze ✓</b>`;
+    legend.append(t);
+  }
+
+  document.querySelectorAll("[data-chart]").forEach(el => {
+    const k = el.dataset.chart;
+    if (k === "conservation") renderConservation(el); else renderBars(el, DATA[k]);
+  });
+
+  // ---- Theme toggle (per-viewer convenience only) ----
+  const root = document.documentElement;
+  try { const saved = localStorage.getItem("finbot-guide-theme"); if (saved) root.dataset.theme = saved; } catch (e) {}
+  document.getElementById("themeBtn").addEventListener("click", () => {
+    const dark = root.dataset.theme ? root.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+    root.dataset.theme = dark ? "light" : "dark";
+    try { localStorage.setItem("finbot-guide-theme", root.dataset.theme); } catch (e) {}
+  });
+
+  // ---- Highlight current chapter in the sidebar ----
+  const links = [...document.querySelectorAll(".toc a")];
+  const obs = new IntersectionObserver(entries => {
+    entries.forEach(en => { if (en.isIntersecting) links.forEach(a => a.classList.toggle("active", a.getAttribute("href") === "#" + en.target.id)); });
+  }, { rootMargin: "-20% 0px -70% 0px" });
+  document.querySelectorAll("main section[id]").forEach(s => obs.observe(s));
+</script>
+</body>
+</html>
